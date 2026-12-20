@@ -1,10 +1,20 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { Inbox, MousePointerClick } from "lucide-react";
 import TicketQueue from "../components/TicketQueue";
 import TicketDetail from "../components/TicketDetail";
 import DraftReviewPanel from "../components/DraftReviewPanel";
 import NewTicketModal from "../components/NewTicketModal";
 import { listTickets, getTicket, getCitations } from "../api";
-import { getUser } from "../auth";
+import { EmptyState, Kbd } from "../ui/primitives";
+
+const FILTERS = {
+  all: () => true,
+  review: (t) => t.status === "draft_ready",
+  processing: (t) => t.status === "new" || t.status === "processing",
+  done: (t) => ["approved", "edited_sent", "rejected"].includes(t.status),
+};
+
+const isTyping = (el) => el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
 
 export default function TicketsPage() {
   const [tickets, setTickets] = useState([]);
@@ -13,18 +23,34 @@ export default function TicketsPage() {
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
-  const user = getUser();
+  const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const searchRef = useRef(null);
+  const selectedRef = useRef({ id: null, status: null });
+
+  // The ticket endpoint does not include citations; fetch them alongside so the review panel can show them.
+  const loadTicket = useCallback(async (id) => {
+    const [ticket, citations] = await Promise.all([getTicket(id), getCitations(id).catch(() => [])]);
+    return { ...ticket, citations };
+  }, []);
 
   const fetchTickets = useCallback(async () => {
     try {
       const data = await listTickets();
       setTickets(data);
+      // If the open ticket changed state in the background (the AI finished drafting), refresh it.
+      const sel = selectedRef.current;
+      const fresh = data.find((t) => t.id === sel.id);
+      if (fresh && sel.status && fresh.status !== sel.status) {
+        const t = await loadTicket(fresh.id);
+        if (selectedRef.current.id === t.id) setSelectedTicket(t);
+      }
     } catch (err) {
       console.error("Failed to fetch tickets:", err);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [loadTicket]);
 
   useEffect(() => {
     fetchTickets();
@@ -32,13 +58,11 @@ export default function TicketsPage() {
     return () => clearInterval(interval);
   }, [fetchTickets]);
 
-  // The ticket endpoint does not include citations; fetch them alongside so the review panel can show them.
-  async function loadTicket(id) {
-    const [ticket, citations] = await Promise.all([getTicket(id), getCitations(id).catch(() => [])]);
-    return { ...ticket, citations };
-  }
+  useEffect(() => {
+    selectedRef.current = { id: selectedTicket?.id ?? selectedId, status: selectedTicket?.status ?? null };
+  }, [selectedId, selectedTicket]);
 
-  async function handleSelect(id) {
+  const handleSelect = useCallback(async (id) => {
     setSelectedId(id);
     setDetailLoading(true);
     try {
@@ -49,80 +73,98 @@ export default function TicketsPage() {
     } finally {
       setDetailLoading(false);
     }
-  }
+  }, [loadTicket]);
 
   async function handleAction() {
     await fetchTickets();
-    if (selectedId) {
-      const refreshed = await loadTicket(selectedId);
-      setSelectedTicket(refreshed);
-    }
+    if (selectedId) setSelectedTicket(await loadTicket(selectedId));
+  }
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return tickets.filter(FILTERS[filter]).filter((t) =>
+      !q || [t.customer_name, t.customer_email, t.subject, t.id].some((v) => v?.toLowerCase().includes(q)));
+  }, [tickets, filter, query]);
+
+  const counts = useMemo(() => Object.fromEntries(Object.entries(FILTERS).map(([k, f]) => [k, tickets.filter(f).length])), [tickets]);
+
+  function move(step) {
+    if (!visible.length) return;
+    const idx = visible.findIndex((t) => t.id === selectedId);
+    const next = visible[Math.max(0, Math.min(visible.length - 1, idx === -1 ? 0 : idx + step))];
+    if (next && next.id !== selectedId) handleSelect(next.id);
   }
 
   function handleNext() {
-    const idx = tickets.findIndex((t) => t.id === selectedId);
-    const next = tickets[idx + 1];
-    if (next) handleSelect(next.id);
+    move(1);
   }
 
+  // Keyboard: J / K move through the list, / searches, N opens a new ticket.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || showModal) return;
+      if (isTyping(document.activeElement)) {
+        if (e.key === "Escape") document.activeElement.blur();
+        return;
+      }
+      if (e.key === "j" || e.key === "ArrowDown") { e.preventDefault(); move(1); }
+      else if (e.key === "k" || e.key === "ArrowUp") { e.preventDefault(); move(-1); }
+      else if (e.key === "/") { e.preventDefault(); searchRef.current?.focus(); }
+      else if (e.key === "n") { e.preventDefault(); setShowModal(true); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   return (
-    <div className="flex h-[calc(100vh-48px)] -m-6 overflow-hidden">
-      {/* Left: queue */}
-      <div className="w-80 border-r border-slate-200 flex flex-col flex-shrink-0 overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 bg-white">
-          <span className="text-xs text-slate-500">{user?.full_name}</span>
-          <button
-            onClick={() => setShowModal(true)}
-            className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-md font-medium transition-colors"
-          >
-            + New ticket
-          </button>
-        </div>
-        <div className="flex-1 overflow-hidden">
-          <TicketQueue
-            tickets={tickets}
-            selectedId={selectedId}
-            onSelect={handleSelect}
-            loading={loading}
-          />
-        </div>
-      </div>
+    <div className="flex h-full overflow-hidden">
+      {/* Queue */}
+      <section className="flex w-[340px] shrink-0 flex-col border-r border-zinc-200/80 bg-white">
+        <TicketQueue
+          tickets={visible}
+          total={tickets.length}
+          counts={counts}
+          filter={filter}
+          onFilter={setFilter}
+          query={query}
+          onQuery={setQuery}
+          searchRef={searchRef}
+          selectedId={selectedId}
+          onSelect={handleSelect}
+          onNew={() => setShowModal(true)}
+          loading={loading}
+        />
+      </section>
 
-      {/* Middle: ticket detail */}
-      <div className="w-96 border-r border-slate-200 flex-shrink-0 overflow-y-auto bg-white">
+      {/* Conversation */}
+      <section className="hidden w-[380px] shrink-0 flex-col border-r border-zinc-200/80 bg-white wide:flex">
+        {selectedId ? (
+          <TicketDetail ticket={selectedTicket} loading={detailLoading && selectedTicket?.id !== selectedId} />
+        ) : (
+          <EmptyState icon={MousePointerClick} title="Pick a ticket" className="h-full">
+            Choose a conversation from the queue, or press <Kbd>J</Kbd> to open the first one.
+          </EmptyState>
+        )}
+      </section>
+
+      {/* Review */}
+      <section className="flex min-w-0 flex-1 flex-col bg-canvas">
         {selectedTicket ? (
-          <TicketDetail ticket={selectedTicket} loading={detailLoading} />
+          <DraftReviewPanel key={selectedTicket.id} ticket={selectedTicket} onAction={handleAction} onNext={handleNext} />
         ) : (
-          <div className="flex items-center justify-center h-full text-slate-400 text-sm">
-            Select a ticket to view details
-          </div>
+          <EmptyState icon={Inbox} title="Nothing open yet" className="h-full">
+            The AI draft, its sources and any proposed refund appear here. Move with <Kbd>J</Kbd> <Kbd>K</Kbd>, search with <Kbd>/</Kbd>,
+            new ticket with <Kbd>N</Kbd>.
+          </EmptyState>
         )}
-      </div>
-
-      {/* Right: draft review */}
-      <div className="flex-1 overflow-y-auto bg-slate-50">
-        {selectedTicket?.status === "draft_ready" ? (
-          <DraftReviewPanel
-            ticket={selectedTicket}
-            onAction={handleAction}
-            onNext={handleNext}
-          />
-        ) : (
-          <div className="flex items-center justify-center h-full text-slate-400 text-sm">
-            {selectedTicket
-              ? selectedTicket.status === "processing" || selectedTicket.status === "new"
-                ? "AI is processing this ticket…"
-                : `Ticket is ${selectedTicket.status}`
-              : "No ticket selected"}
-          </div>
-        )}
-      </div>
+      </section>
 
       {showModal && (
         <NewTicketModal
           onClose={() => setShowModal(false)}
           onCreated={(ticket) => {
             setShowModal(false);
+            setFilter("all");
             fetchTickets();
             handleSelect(ticket.id);
           }}

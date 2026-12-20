@@ -1,122 +1,112 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { AlertCircle, CheckSquare, Gauge, Inbox, PenLine, Sparkles, Timer } from "lucide-react";
 import { getAnalytics } from "../api";
 import KPICard from "../components/KPICard";
-import TimeSeriesChart from "../components/TimeSeriesChart";
+import TimeSeriesChart, { toSeries } from "../components/TimeSeriesChart";
 import CategoryBarChart from "../components/CategoryBarChart";
 import AgentLeaderboard from "../components/AgentLeaderboard";
 import FunnelCard from "../components/FunnelCard";
 import { SLATable, RepeatContactTable, RefundsCard } from "../components/OpsTables";
+import { Callout, PageHeader, SegmentedControl, Skeleton, cx } from "../ui/primitives";
+import { errorText } from "../ui/toast";
 
-const WINDOWS = ["today", "week", "month", "all"];
+const RANGES = [
+  { value: "today", label: "Today" },
+  { value: "week", label: "7 days" },
+  { value: "month", label: "30 days" },
+  { value: "all", label: "All time" },
+];
+
+function LoadingSkeleton() {
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+        {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-[116px] rounded-xl" />)}
+      </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Skeleton className="h-80 rounded-xl" /><Skeleton className="h-80 rounded-xl" />
+      </div>
+    </div>
+  );
+}
 
 export default function AnalyticsPage() {
-  const [window, setWindow] = useState("week");
+  const [range, setRange] = useState("week");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let live = true;
     setLoading(true);
     setError("");
-    getAnalytics(window)
-      .then(setData)
-      .catch((err) => setError(err.response?.data?.detail || "Failed to load analytics"))
-      .finally(() => setLoading(false));
-  }, [window]);
+    getAnalytics(range)
+      .then((d) => live && setData(d))
+      .catch((err) => live && setError(errorText(err)))
+      .finally(() => live && setLoading(false));
+    return () => { live = false; };
+  }, [range]);
+
+  const spark = useMemo(() => data && toSeries(data.time_series).points.slice(-12).map((p) => p.count), [data]);
+  const k = data?.kpis;
 
   return (
-    <div className="max-w-6xl mx-auto">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-bold text-slate-800">Analytics</h1>
-        <div className="flex gap-1 bg-slate-100 rounded-lg p-1">
-          {WINDOWS.map((w) => (
-            <button
-              key={w}
-              onClick={() => setWindow(w)}
-              className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-                window === w
-                  ? "bg-white text-slate-800 shadow-sm"
-                  : "text-slate-500 hover:text-slate-700"
-              }`}
-            >
-              {w === "all" ? "All time" : w.charAt(0).toUpperCase() + w.slice(1)}
-            </button>
-          ))}
-        </div>
-      </div>
+    <div>
+      <PageHeader
+        eyebrow="Insights"
+        title="Analytics"
+        description="How the queue is moving, where the AI saves time, and where people step in."
+        actions={<SegmentedControl options={RANGES} value={range} onChange={setRange} />}
+      />
 
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-4 mb-6 text-sm">
-          {error}
-        </div>
-      )}
+      {error && <Callout tone="danger" icon={AlertCircle} title="Couldn't load analytics" className="mb-6">{error}</Callout>}
 
-      {loading ? (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-24 bg-slate-100 rounded-xl animate-pulse" />
-          ))}
-        </div>
+      {!data && loading ? (
+        <LoadingSkeleton />
       ) : data ? (
-        <>
-          {/* KPI cards */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        // On a range change the previous numbers stay on screen, dimmed, until the new ones arrive.
+        <div className={cx("space-y-4 transition-opacity duration-300", loading && "pointer-events-none opacity-50")} aria-busy={loading}>
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+            <KPICard index={0} label="Tickets" value={k.total_tickets} icon={Inbox} sub="created in this range" spark={spark} />
+            <KPICard index={1} label="Average turnaround" value={k.avg_tat_hours} decimals={1} suffix="h" icon={Timer} sub="creation to resolution" />
             <KPICard
-              label="Total Tickets"
-              value={data.kpis.total_tickets}
-              color="indigo"
+              index={2} label="SLA breaches" value={k.sla_breach_count} icon={Gauge}
+              status={k.sla_breach_rate > 20 ? { tone: "bad", label: `${k.sla_breach_rate}% of resolved` } : { tone: "good", label: `${k.sla_breach_rate}% of resolved` }}
             />
             <KPICard
-              label="Avg Turnaround"
-              value={`${data.kpis.avg_tat_hours}h`}
-              sub="time to resolve"
-              color="slate"
+              index={3} label="Sent as drafted" value={k.draft_approval_rate} decimals={1} suffix="%" icon={CheckSquare}
+              status={k.draft_approval_rate >= 70 ? { tone: "good", label: "On target" } : { tone: "warn", label: "Below 70%" }}
+              sub="approved without edits"
             />
+            <KPICard index={4} label="Average triage confidence" value={k.avg_classification_confidence * 100} decimals={1} suffix="%" icon={Sparkles} sub="how sure the classifier was" />
             <KPICard
-              label="SLA Breaches"
-              value={data.kpis.sla_breach_count}
-              sub={`${data.kpis.sla_breach_rate}% of resolved`}
-              color={data.kpis.sla_breach_rate > 20 ? "red" : "green"}
-            />
-            <KPICard
-              label="Draft Approval Rate"
-              value={`${data.kpis.draft_approval_rate}%`}
-              sub="approved without edit"
-              color={data.kpis.draft_approval_rate >= 70 ? "green" : "amber"}
-            />
-            <KPICard
-              label="Avg AI Confidence"
-              value={`${(data.kpis.avg_classification_confidence * 100).toFixed(1)}%`}
-              color="indigo"
-            />
-            <KPICard
-              label="Avg Edit Distance"
-              value={data.kpis.avg_edit_distance.toFixed(3)}
-              sub="0 = no edits, 1 = full rewrite"
-              color={data.kpis.avg_edit_distance < 0.2 ? "green" : "amber"}
+              index={5} label="Average edit distance" value={k.avg_edit_distance} decimals={3} icon={PenLine}
+              status={k.avg_edit_distance < 0.2 ? { tone: "good", label: "Light edits" } : { tone: "warn", label: "Heavy edits" }}
+              sub="0 = untouched, 1 = rewritten"
             />
           </div>
 
-          {/* Funnel and refunds (SQL in backend/sql/) */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <FunnelCard funnel={data.funnel} />
             <RefundsCard data={data.refunds} />
           </div>
 
-          {/* Charts */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <TimeSeriesChart data={data.time_series} />
             <CategoryBarChart data={data.category_breakdown} />
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <SLATable data={data.sla_by_category} />
             <RepeatContactTable data={data.repeat_contact} />
           </div>
 
-          {/* Leaderboard */}
           <AgentLeaderboard data={data.agent_leaderboard} />
-        </>
+
+          <p className="pb-2 pt-2 text-center text-2xs text-zinc-400">
+            Funnel, SLA, cohort and refund figures come from plain SQL in <span className="font-mono">backend/sql/</span>.
+          </p>
+        </div>
       ) : null}
     </div>
   );

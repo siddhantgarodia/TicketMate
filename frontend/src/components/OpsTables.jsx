@@ -1,81 +1,162 @@
-// SLA, repeat-contact and refund tables, from backend/sql/sla_by_category.sql, repeat_contact_cohorts.sql and refunds.sql.
-const Card = ({ title, note, children }) => (
-  <div className="bg-white rounded-xl border border-slate-200 p-4">
-    <h3 className="text-sm font-semibold text-slate-700">{title}</h3>
-    {note && <p className="text-xs text-slate-400 mt-0.5 mb-3">{note}</p>}
-    {children}
-  </div>
+// SLA, repeat-contact and refund cards, from backend/sql/sla_by_category.sql, repeat_contact_cohorts.sql and refunds.sql.
+import { format, parseISO } from "date-fns";
+import { CheckCircle2, CircleDollarSign, Repeat, Timer, AlertTriangle, Lock } from "lucide-react";
+import { AnimatedNumber, CardHeader, EmptyState, cx } from "../ui/primitives";
+import { CATEGORY } from "../ui/tokens";
+
+const Th = ({ children, right }) => (
+  <th className={cx("pb-2 text-2xs font-medium text-zinc-500", right ? "text-right" : "text-left")}>{children}</th>
+);
+const Td = ({ children, right, className }) => (
+  <td className={cx("tabular py-2.5 text-xs text-zinc-700", right && "text-right", className)}>{children}</td>
 );
 
-const Empty = ({ text }) => <p className="text-xs text-slate-400 py-4 text-center">{text}</p>;
-
-function Table({ head, rows }) {
+function CategoryName({ category }) {
+  const meta = CATEGORY[category] || CATEGORY.other;
   return (
-    <table className="w-full text-xs">
-      <thead>
-        <tr className="text-slate-400 text-left">
-          {head.map((h, i) => <th key={h} className={`font-medium pb-2 ${i ? "text-right" : ""}`}>{h}</th>)}
-        </tr>
-      </thead>
-      <tbody className="text-slate-700">
-        {rows.map((r) => (
-          <tr key={r[0]} className="border-t border-slate-100">
-            {r.map((c, i) => <td key={i} className={`py-1.5 tabular-nums ${i ? "text-right" : "capitalize"}`}>{c}</td>)}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <span className="inline-flex items-center gap-2 font-medium text-zinc-800">
+      <span className={cx("h-2 w-2 rounded-full", meta.dot)} />
+      {meta.label}
+    </span>
   );
 }
 
 export function SLATable({ data }) {
   return (
-    <Card title="SLA by Category" note="Resolved tickets; median and average hours from creation to resolution">
+    <div className="card p-5 animate-fade-up">
+      <CardHeader title="SLA by category" description="Resolved tickets: hours from creation to resolution against each category's target" icon={Timer} />
       {data.length ? (
-        <Table
-          head={["Category", "Resolved", "Target", "Median", "Average", "Breached"]}
-          rows={data.map((r) => [r.category, r.resolved, `${r.target_hours}h`, `${r.median_tat_hours}h`,
-            `${r.avg_tat_hours}h`, `${r.breaches} (${r.breach_rate_pct}%)`])}
-        />
-      ) : <Empty text="No resolved tickets in this window yet." />}
-    </Card>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-zinc-100"><Th>Category</Th><Th right>Resolved</Th><Th right>Median vs target</Th><Th right>Average</Th><Th right>Breached</Th></tr>
+            </thead>
+            <tbody>
+              {data.map((r) => {
+                const over = r.median_tat_hours > r.target_hours;
+                const ratio = Math.min(1, r.median_tat_hours / (r.target_hours || 1));
+                return (
+                  <tr key={r.category} className="border-b border-zinc-50 last:border-0 transition-colors hover:bg-zinc-50/70">
+                    <Td><CategoryName category={r.category} /></Td>
+                    <Td right>{r.resolved}</Td>
+                    <Td right>
+                      <div className="flex items-center justify-end gap-2">
+                        <span className="h-1.5 w-14 overflow-hidden rounded-full bg-zinc-100" title={`Median ${r.median_tat_hours}h of a ${r.target_hours}h target`}>
+                          <span className={cx("block h-full rounded-full", over ? "bg-amber-400" : "bg-brand-500")} style={{ width: `${ratio * 100}%` }} />
+                        </span>
+                        <span>{r.median_tat_hours}h <span className="text-zinc-400">/ {r.target_hours}h</span></span>
+                      </div>
+                    </Td>
+                    <Td right>{r.avg_tat_hours}h</Td>
+                    <Td right>
+                      <span className="inline-flex items-center gap-1">
+                        {r.breaches > 0 ? <AlertTriangle className="h-3 w-3 text-amber-500" /> : <CheckCircle2 className="h-3 w-3 text-emerald-500" />}
+                        {r.breaches} <span className="text-zinc-400">({r.breach_rate_pct}%)</span>
+                      </span>
+                    </Td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <EmptyState icon={Timer} title="Nothing resolved yet" className="py-10">No resolved tickets in this range.</EmptyState>
+      )}
+    </div>
   );
 }
 
+const week = (d) => {
+  try { return format(parseISO(d), "MMM d"); } catch { return d; }
+};
+
 export function RepeatContactTable({ data }) {
   return (
-    <Card title="Repeat Contact by Weekly Cohort"
-      note="Customers grouped by the week of their first ticket; share who wrote again. Recent weeks are still filling in.">
+    <div className="card p-5 animate-fade-up">
+      <CardHeader
+        title="Repeat contact by weekly cohort"
+        description="Customers grouped by the week of their first ticket, and the share who wrote again. Recent weeks are still filling in."
+        icon={Repeat}
+      />
       {data.length ? (
-        <Table
-          head={["Week of", "Customers", "Again in 7 days", "Again in 30 days"]}
-          rows={data.map((r) => [r.cohort_week, r.customers, `${r.repeat_7d_pct}%`, `${r.repeat_30d_pct}%`])}
-        />
-      ) : <Empty text="No customers in this window yet." />}
-    </Card>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-zinc-100"><Th>Week of</Th><Th right>Customers</Th><Th right>Again in 7 days</Th><Th right>Again in 30 days</Th></tr>
+            </thead>
+            <tbody>
+              {data.map((r) => (
+                <tr key={r.cohort_week} className="border-b border-zinc-50 last:border-0 transition-colors hover:bg-zinc-50/70">
+                  <Td className="font-medium text-zinc-800">{week(r.cohort_week)}</Td>
+                  <Td right>{r.customers}</Td>
+                  <Td right><span title={`${r.again_within_7d} of ${r.customers}`}>{r.repeat_7d_pct}%</span></Td>
+                  <Td right><span title={`${r.again_within_30d} of ${r.customers}`}>{r.repeat_30d_pct}%</span></Td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <EmptyState icon={Repeat} title="No customers yet" className="py-10">No customers in this range.</EmptyState>
+      )}
+    </div>
   );
 }
 
 export function RefundsCard({ data }) {
-  const items = [
-    ["Proposed by the rules", data.proposed],
-    ["Approved", data.approved],
-    ["Declined", data.declined],
-    ["Awaiting a decision", data.pending],
-    ["Needed a senior agent (over $200)", data.needed_manager],
-    ["Amount approved", `$${data.approved_amount.toFixed(2)}`],
-    ["Average hours to decide", data.avg_hours_to_decide ?? "–"],
+  const parts = [
+    { label: "Approved", value: data.approved, color: "#10b981" },
+    { label: "Awaiting a decision", value: data.pending, color: "#fbbf24" },
+    { label: "Declined", value: data.declined, color: "#a1a1aa" },
   ];
+  const total = parts.reduce((n, p) => n + p.value, 0);
   return (
-    <Card title="Refunds" note="Every amount comes from the refund rules; nothing is paid until a person approves it">
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
-        {items.map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt className="text-slate-500">{k}</dt>
-            <dd className="text-right font-medium text-slate-800 tabular-nums">{v}</dd>
-          </div>
-        ))}
+    <div className="card flex flex-col p-5 animate-fade-up">
+      <CardHeader title="Refunds" description="Every amount comes from the refund rules. Nothing is paid until a person approves it." icon={CircleDollarSign} />
+
+      <div className="mt-4">
+        <p className="text-2xs text-zinc-500">Amount approved</p>
+        <p className="mt-0.5 text-2xl font-semibold tracking-[-0.02em] text-zinc-900">
+          <AnimatedNumber value={data.approved_amount} decimals={2} prefix="$" />
+        </p>
+      </div>
+
+      {/* One whole (refunds proposed) split by outcome */}
+      <div className="mt-5">
+        <div className="mb-2 flex items-baseline justify-between text-xs">
+          <span className="text-zinc-600">Proposed by the rules</span>
+          <span className="tabular font-semibold text-zinc-900">{data.proposed}</span>
+        </div>
+        <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-zinc-100" role="img"
+          aria-label={parts.map((p) => `${p.label}: ${p.value}`).join(", ")}>
+          {total > 0 && parts.filter((p) => p.value > 0).map((p) => (
+            <span key={p.label} className="h-full first:rounded-l-full last:rounded-r-full transition-[flex-grow] duration-700 ease-out-expo"
+              style={{ flexGrow: p.value, background: p.color }} title={`${p.label}: ${p.value}`} />
+          ))}
+        </div>
+        <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1">
+          {parts.map((p) => (
+            <span key={p.label} className="inline-flex items-center gap-1.5 text-2xs text-zinc-600">
+              <span className="h-2 w-2 rounded-full" style={{ background: p.color }} />
+              {p.label} <span className="tabular font-semibold text-zinc-900">{p.value}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <dl className="mt-auto grid grid-cols-2 gap-3 pt-5">
+        <div className="rounded-lg bg-zinc-50 px-3 py-2.5 ring-1 ring-inset ring-zinc-200/60">
+          <dt className="flex items-center gap-1 text-2xs text-zinc-500"><Lock className="h-3 w-3" /> Needed a senior agent</dt>
+          <dd className="mt-0.5 text-sm font-semibold text-zinc-900">{data.needed_manager} <span className="text-2xs font-normal text-zinc-500">over $200</span></dd>
+        </div>
+        <div className="rounded-lg bg-zinc-50 px-3 py-2.5 ring-1 ring-inset ring-zinc-200/60">
+          <dt className="flex items-center gap-1 text-2xs text-zinc-500"><Timer className="h-3 w-3" /> Time to decide</dt>
+          <dd className="mt-0.5 text-sm font-semibold text-zinc-900">
+            {data.avg_hours_to_decide ?? "–"}{data.avg_hours_to_decide != null && <span className="text-2xs font-normal text-zinc-500"> hours avg</span>}
+          </dd>
+        </div>
       </dl>
-    </Card>
+    </div>
   );
 }

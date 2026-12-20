@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { getUser } from "./auth";
+import { ToastProvider } from "./ui/toast";
 import AppLayout from "./components/AppLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import LoginPage from "./routes/LoginPage";
@@ -9,8 +9,8 @@ import PersonasPage from "./routes/PersonasPage";
 import UsersPage from "./routes/UsersPage";
 
 export default function App() {
-  const user = getUser();
   return (
+    <ToastProvider>
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
@@ -47,5 +47,6 @@ export default function App() {
         <Route path="*" element={<Navigate to="/tickets" replace />} />
       </Routes>
     </BrowserRouter>
+    </ToastProvider>
   );
 }

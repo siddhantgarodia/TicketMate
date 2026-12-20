@@ -1,9 +1,97 @@
 import { useState, useEffect } from "react";
+import { AlertCircle, ChevronDown, FlaskConical, Pencil, Save } from "lucide-react";
 import { listPersonas, updatePersona, listExperiments } from "../api";
 import { parseServerDate } from "../time.js";
 import ExperimentPanel from "../components/ExperimentPanel";
+import PromptEditor, { checkPrompt } from "../components/PromptEditor";
+import { ago } from "../components/TicketQueue";
+import { Badge, Button, Callout, LiveDot, PageHeader, Skeleton, cx } from "../ui/primitives";
+import { useToast, errorText } from "../ui/toast";
+import { CATEGORY } from "../ui/tokens";
+
+const runningLabel = (n) => (n === 0 ? "No tests running" : n === 1 ? "1 test running" : `${n} tests running`);
+
+function PersonaCard({ persona: p, experiments, editing, draft, setDraft, saving, onEdit, onCancel, onSave, onReload, index }) {
+  const [expanded, setExpanded] = useState(false);
+  const cat = CATEGORY[p.category] || CATEGORY.other;
+  const Icon = cat.icon;
+  const running = experiments.find((e) => e.status === "running");
+  const check = checkPrompt(draft);
+
+  return (
+    <div className="card overflow-hidden animate-fade-up" style={{ animationDelay: `${index * 60}ms` }}>
+      <div className="flex items-start justify-between gap-4 p-5">
+        <div className="flex items-center gap-3">
+          <span className={cx("inline-flex h-10 w-10 items-center justify-center rounded-xl", cat.soft, cat.text)}>
+            <Icon className="h-5 w-5" strokeWidth={2} />
+          </span>
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-[15px] font-semibold text-zinc-900">{cat.label} specialist</h2>
+              <Badge className="bg-zinc-100 text-zinc-600 ring-zinc-500/15">v{p.version}</Badge>
+              {running && (
+                <Badge className="bg-brand-50 text-brand-700 ring-brand-600/15">
+                  <LiveDot /> A/B test running
+                </Badge>
+              )}
+            </div>
+            <p className="mt-0.5 text-xs text-zinc-500" title={parseServerDate(p.updated_at).toLocaleString()}>
+              Updated {ago(p.updated_at)}
+            </p>
+          </div>
+        </div>
+        {editing ? (
+          <div className="flex gap-2">
+            <Button variant="ghost" size="sm" onClick={onCancel} disabled={saving}>Cancel</Button>
+            <Button variant="primary" size="sm" icon={Save} onClick={onSave} loading={saving} disabled={saving || !check.ok || draft === p.prompt_template}>
+              Save as v{p.version + 1}
+            </Button>
+          </div>
+        ) : (
+          <Button variant="secondary" size="sm" icon={Pencil} onClick={onEdit}>Edit prompt</Button>
+        )}
+      </div>
+
+      <div className="px-5 pb-5">
+        {editing ? (
+          <div className="animate-fade-in">
+            <PromptEditor value={draft} onChange={setDraft} autoFocus />
+            <p className="mt-2 text-2xs text-zinc-500">Saving makes this the live prompt for every new {cat.label.toLowerCase()} ticket. The old version stays in the audit log.</p>
+          </div>
+        ) : (
+          <div className="relative">
+            <pre
+              className={cx(
+                "whitespace-pre-wrap rounded-xl bg-zinc-50 p-4 font-mono text-xs leading-relaxed text-zinc-600 ring-1 ring-inset ring-zinc-200/70 transition-[max-height] duration-500 ease-out-expo",
+                expanded ? "max-h-[2000px]" : "max-h-36 overflow-hidden fade-mask-b",
+              )}
+            >
+              {p.prompt_template.split(/(\{[a-z_]+\})/g).map((part, i) =>
+                /^\{[a-z_]+\}$/.test(part) ? <span key={i} className="rounded bg-brand-50 px-0.5 text-brand-700">{part}</span> : part,
+              )}
+            </pre>
+            <button
+              onClick={() => setExpanded((v) => !v)}
+              className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-zinc-500 transition-colors hover:text-zinc-900"
+            >
+              {expanded ? "Show less" : "Show the full prompt"}
+              <ChevronDown className={cx("h-3.5 w-3.5 transition-transform duration-300", expanded && "rotate-180")} />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {!editing && (
+        <div className="border-t border-zinc-100 bg-zinc-50/40 px-5 py-4">
+          <ExperimentPanel persona={p} experiments={experiments} onChange={onReload} />
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function PersonasPage() {
+  const toast = useToast();
   const [personas, setPersonas] = useState([]);
   const [experiments, setExperiments] = useState([]);
   const [editing, setEditing] = useState(null);
@@ -11,7 +99,6 @@ export default function PersonasPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
   function reload() {
     return Promise.all([listPersonas(), listExperiments()])
@@ -19,7 +106,7 @@ export default function PersonasPage() {
         setPersonas(p);
         setExperiments(e);
       })
-      .catch(() => setError("Failed to load personas"));
+      .catch(() => setError("Couldn't load the personas. Refresh to try again."));
   }
 
   useEffect(() => {
@@ -29,8 +116,6 @@ export default function PersonasPage() {
   function startEdit(p) {
     setEditing(p.category);
     setDraft(p.prompt_template);
-    setSuccess("");
-    setError("");
   }
 
   function cancelEdit() {
@@ -40,99 +125,56 @@ export default function PersonasPage() {
 
   async function saveEdit() {
     setSaving(true);
-    setError("");
     try {
       const updated = await updatePersona(editing, { prompt_template: draft });
       setPersonas((prev) => prev.map((p) => (p.category === editing ? updated : p)));
-      setSuccess(`${editing} persona updated (v${updated.version})`);
+      toast(`${CATEGORY[editing]?.label || editing} prompt saved`, { description: `Version ${updated.version} is now live for new tickets.` });
       setEditing(null);
       setDraft("");
     } catch (err) {
-      setError(err.response?.data?.detail || "Save failed");
+      toast("Couldn't save the prompt", { type: "error", description: errorText(err) });
     } finally {
       setSaving(false);
     }
   }
 
-  if (loading) {
-    return (
-      <div className="max-w-4xl mx-auto space-y-4">
-        {[1, 2, 3].map((i) => (
-          <div key={i} className="h-32 bg-slate-100 rounded-xl animate-pulse" />
-        ))}
-      </div>
-    );
-  }
-
   return (
-    <div className="max-w-4xl mx-auto">
-      <h1 className="text-xl font-bold text-slate-800 mb-6">Persona Editor</h1>
+    <div className="mx-auto max-w-4xl">
+      <PageHeader
+        eyebrow="Configuration"
+        title="Personas"
+        description="The prompt each specialist agent drafts with. Edit one directly, or A/B test a variant against it on live tickets."
+        actions={
+          <span className="hidden items-center gap-1.5 text-xs text-zinc-500 sm:inline-flex">
+            <FlaskConical className="h-3.5 w-3.5" /> {runningLabel(experiments.filter((e) => e.status === "running").length)}
+          </span>
+        }
+      />
 
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-3 mb-4 text-sm">{error}</div>
+      {error && <Callout tone="danger" icon={AlertCircle} className="mb-4">{error}</Callout>}
+
+      {loading ? (
+        <div className="space-y-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-64 rounded-xl" />)}</div>
+      ) : (
+        <div className="space-y-5">
+          {personas.map((p, i) => (
+            <PersonaCard
+              key={p.category}
+              index={i}
+              persona={p}
+              experiments={experiments.filter((e) => e.category === p.category)}
+              editing={editing === p.category}
+              draft={draft}
+              setDraft={setDraft}
+              saving={saving}
+              onEdit={() => startEdit(p)}
+              onCancel={cancelEdit}
+              onSave={saveEdit}
+              onReload={reload}
+            />
+          ))}
+        </div>
       )}
-      {success && (
-        <div className="bg-green-50 border border-green-200 text-green-700 rounded-lg p-3 mb-4 text-sm">{success}</div>
-      )}
-
-      <div className="space-y-4">
-        {personas.map((p) => (
-          <div key={p.category} className="bg-white rounded-xl border border-slate-200 p-5">
-            <div className="flex items-center justify-between mb-3">
-              <div>
-                <h2 className="text-base font-semibold text-slate-800 capitalize">{p.category} Specialist</h2>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Version {p.version} · Last updated {parseServerDate(p.updated_at).toLocaleString()}
-                </p>
-              </div>
-              {editing === p.category ? (
-                <div className="flex gap-2">
-                  <button
-                    onClick={cancelEdit}
-                    className="px-3 py-1.5 text-sm border border-slate-300 text-slate-600 rounded-lg hover:bg-slate-50"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={saveEdit}
-                    disabled={saving}
-                    className="px-3 py-1.5 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50"
-                  >
-                    {saving ? "Saving…" : "Save"}
-                  </button>
-                </div>
-              ) : (
-                <button
-                  onClick={() => startEdit(p)}
-                  className="px-3 py-1.5 text-sm border border-slate-300 text-slate-600 rounded-lg hover:bg-slate-50"
-                >
-                  Edit
-                </button>
-              )}
-            </div>
-
-            {editing === p.category ? (
-              <textarea
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                rows={14}
-                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y"
-              />
-            ) : (
-              <pre className="text-xs text-slate-600 whitespace-pre-wrap font-mono bg-slate-50 rounded-lg p-3 max-h-40 overflow-y-auto">
-                {p.prompt_template}
-              </pre>
-            )}
-            {editing !== p.category && (
-              <ExperimentPanel
-                persona={p}
-                experiments={experiments.filter((e) => e.category === p.category)}
-                onChange={reload}
-              />
-            )}
-          </div>
-        ))}
-      </div>
     </div>
   );
 }

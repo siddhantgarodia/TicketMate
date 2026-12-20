@@ -1,467 +1,450 @@
-import React, { useState, useEffect, useRef } from 'react'
-import KBCitations from './KBCitations.jsx'
-import { approveTicket, editSendTicket, rejectTicket, approveRefund, declineRefund } from '../api.js'
-import { getUser } from '../auth.js'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle, ArrowRight, BadgeCheck, Bot, Check, CheckCircle2, CornerUpLeft, Lock, PenLine, RotateCcw, Send,
+  ShieldAlert, Sparkles, Wand2, XCircle,
+} from "lucide-react";
+import KBCitations from "./KBCitations.jsx";
+import { approveTicket, editSendTicket, rejectTicket, approveRefund, declineRefund } from "../api.js";
+import { getUser } from "../auth.js";
+import { AnimatedNumber, Avatar, Badge, Button, Callout, ProgressBar, Skeleton, cx } from "../ui/primitives";
+import { useToast, errorText } from "../ui/toast";
+import { CATEGORY, PRIORITY, categoryOf } from "../ui/tokens";
+import { parseServerDate } from "../time.js";
+import { ago } from "./TicketQueue";
 
-const errorText = (e) => e?.response?.data?.detail || e.message
+const DECISION_LABELS = { full_refund: "Full refund", partial_refund: "Partial refund", service_credit: "Service credit" };
+const SUGGESTION = {
+  resolve: { label: "Resolve", chip: "bg-emerald-50 text-emerald-700 ring-emerald-600/15" },
+  escalate: { label: "Escalate", chip: "bg-rose-50 text-rose-700 ring-rose-600/15" },
+  request_info: { label: "Ask for info", chip: "bg-sky-50 text-sky-700 ring-sky-600/15" },
+};
+const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
-const DECISION_LABELS = {
-  full_refund: 'Full refund',
-  partial_refund: 'Partial refund',
-  service_credit: 'Service credit',
+/* ---------- Triage ---------- */
+
+function TriageCard({ classification, draft }) {
+  const cat = CATEGORY[classification.category] || CATEGORY.other;
+  const pct = Math.round(classification.confidence * 100);
+  const tone = pct >= 80 ? "bg-emerald-500" : pct >= 60 ? "bg-amber-400" : "bg-rose-400";
+  const suggestion = SUGGESTION[draft?.suggested_action];
+  const Icon = cat.icon;
+  return (
+    <div className="card p-4 animate-fade-up">
+      <div className="flex items-center gap-3">
+        <span className={cx("inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl", cat.soft, cat.text)}>
+          <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <p className="text-sm font-semibold text-zinc-900">{cat.label}</p>
+            <span className="text-2xs text-zinc-400">AI triage</span>
+          </div>
+          <div className="mt-1.5 flex items-center gap-2.5">
+            <ProgressBar value={pct} tone={tone} className="max-w-[180px]" />
+            <span className="tabular whitespace-nowrap text-xs font-medium text-zinc-600"><AnimatedNumber value={pct} suffix="%" tabular /> confident</span>
+          </div>
+        </div>
+        {suggestion && (
+          <div className="text-right">
+            <p className="text-2xs text-zinc-400">Suggests</p>
+            <Badge className={cx("mt-1", suggestion.chip)}>{suggestion.label}</Badge>
+          </div>
+        )}
+      </div>
+      {classification.reasoning && (
+        <p className="mt-3 border-l-2 border-zinc-200 pl-3 text-xs leading-relaxed text-zinc-500">{classification.reasoning}</p>
+      )}
+      {draft?.tone_notes && (
+        <p className="mt-2 text-2xs text-zinc-400"><span className="font-medium text-zinc-500">Tone:</span> {draft.tone_notes}</p>
+      )}
+    </div>
+  );
 }
 
-// A refund the rules proposed. Nothing is paid until a person approves it here.
+/* ---------- Refund ---------- */
+
 function RefundCard({ action, onApprove, onDecline, busy }) {
-  const [declining, setDeclining] = useState(false)
-  const [reason, setReason] = useState('')
-  const user = getUser()
-  const canApprove = !action.needs_manager || ['senior', 'admin'].includes(user?.role)
-  const pending = action.status === 'pending'
-  const tone = pending ? 'border-amber-300 bg-amber-50' : action.status === 'approved'
-    ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-slate-50'
+  const [declining, setDeclining] = useState(false);
+  const [reason, setReason] = useState("");
+  const user = getUser();
+  const canApprove = !action.needs_manager || ["senior", "admin"].includes(user?.role);
+  const pending = action.status === "pending";
+  const state = {
+    pending: { label: "Awaiting your decision", chip: "bg-amber-50 text-amber-700 ring-amber-600/20", ring: "ring-amber-300/70", glow: "from-amber-50" },
+    approved: { label: "Approved", chip: "bg-emerald-50 text-emerald-700 ring-emerald-600/15", ring: "ring-emerald-200", glow: "from-emerald-50" },
+    declined: { label: "Declined", chip: "bg-zinc-100 text-zinc-600 ring-zinc-500/15", ring: "ring-zinc-200", glow: "from-zinc-50" },
+  }[action.status] || {};
+
   return (
-    <div className={`rounded-xl border p-4 ${tone}`}>
-      <div className="flex items-center justify-between mb-1">
-        <span className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Proposed money action</span>
-        <span className="text-xs font-semibold capitalize text-slate-600">{action.status}</span>
-      </div>
-      <p className="text-lg font-bold text-slate-800">
-        {DECISION_LABELS[action.decision]}: ${action.amount.toFixed(2)}
-        {action.charge_id && <span className="ml-2 text-xs font-mono text-slate-500">{action.charge_id}</span>}
-      </p>
-      <p className="text-sm text-slate-700 mt-1 leading-relaxed">{action.summary}</p>
-      <p className="text-xs text-slate-500 mt-2">
-        Worked out by refund rules, not by the AI. Policy: {action.policy_refs.join(', ')}
-        {action.needs_manager && <span className="ml-1 font-semibold text-amber-700">· Over $200: senior agent or admin approves</span>}
-      </p>
-      {action.decline_reason && <p className="text-xs text-slate-500 mt-1">Declined: {action.decline_reason}</p>}
-      {pending && !declining && (
-        <div className="flex gap-2 mt-3">
-          <button onClick={onApprove} disabled={busy || !canApprove}
-            title={canApprove ? 'Approve this refund' : 'Refunds over $200 need a senior agent or admin'}
-            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400">
-            Approve refund
-          </button>
-          <button onClick={() => setDeclining(true)} disabled={busy}
-            className="px-3 py-1.5 rounded-lg text-sm font-semibold text-slate-700 border border-slate-300 hover:bg-white">
-            Decline
-          </button>
+    <div className={cx("relative overflow-hidden rounded-xl bg-white shadow-card ring-1 ring-inset animate-fade-up", state.ring)}>
+      <div className={cx("absolute inset-x-0 top-0 h-20 bg-gradient-to-b to-transparent", state.glow)} />
+      <div className="relative p-4">
+        <div className="flex items-center justify-between">
+          <p className="eyebrow">Proposed refund</p>
+          <Badge className={state.chip} icon={action.status === "approved" ? CheckCircle2 : action.status === "declined" ? XCircle : null}>
+            {state.label}
+          </Badge>
         </div>
-      )}
-      {pending && declining && (
-        <div className="flex gap-2 mt-3">
-          <input value={reason} onChange={e => setReason(e.target.value)} placeholder="Reason for declining"
-            className="flex-1 rounded-lg border border-slate-300 px-2 py-1.5 text-sm" />
-          <button onClick={() => onDecline(reason)} disabled={busy || !reason.trim()}
-            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-700 text-white disabled:bg-slate-200 disabled:text-slate-400">
-            Decline
-          </button>
-          <button onClick={() => setDeclining(false)} className="text-sm text-slate-500 px-2">Cancel</button>
+
+        <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <p className="text-[28px] font-semibold tracking-[-0.03em] text-zinc-900">
+            <AnimatedNumber value={action.amount} decimals={2} prefix="$" />
+          </p>
+          <p className="text-sm font-medium text-zinc-600">{DECISION_LABELS[action.decision]}</p>
+          {action.charge_id && <span className="rounded-md bg-zinc-100 px-1.5 py-0.5 font-mono text-[10.5px] text-zinc-600">{action.charge_id}</span>}
         </div>
-      )}
-    </div>
-  )
-}
+        <p className="mt-2 text-[13px] leading-relaxed text-zinc-700">{action.summary}</p>
 
-const CATEGORY_STYLES = {
-  billing: { bg: 'bg-blue-100', text: 'text-blue-700', border: 'border-blue-200' },
-  technical: { bg: 'bg-purple-100', text: 'text-purple-700', border: 'border-purple-200' },
-  refund: { bg: 'bg-orange-100', text: 'text-orange-700', border: 'border-orange-200' },
-  other: { bg: 'bg-slate-100', text: 'text-slate-600', border: 'border-slate-200' },
-}
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center gap-1 text-2xs text-zinc-500"><BadgeCheck className="h-3.5 w-3.5 text-emerald-500" /> Worked out by policy rules, not the AI</span>
+          {action.policy_refs.map((p) => (
+            <span key={p} className="rounded-md bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-zinc-600 ring-1 ring-inset ring-zinc-200">{p}</span>
+          ))}
+        </div>
 
-function ConfidenceBar({ value }) {
-  const pct = Math.round(value * 100)
-  const color = pct >= 80 ? 'bg-emerald-500' : pct >= 60 ? 'bg-amber-400' : 'bg-red-400'
-  return (
-    <div className="flex items-center gap-2">
-      <div className="flex-1 h-1.5 bg-slate-200 rounded-full overflow-hidden">
-        <div
-          className={`h-full rounded-full transition-all duration-700 ${color}`}
-          style={{ width: `${pct}%` }}
-        />
+        {action.needs_manager && pending && (
+          <p className="mt-2 inline-flex items-center gap-1.5 text-2xs font-medium text-amber-700">
+            <Lock className="h-3 w-3" /> Over $200: a senior agent or admin approves this one
+          </p>
+        )}
+        {action.decline_reason && <p className="mt-2 text-xs text-zinc-500">Declined because: {action.decline_reason}</p>}
+
+        {pending && (
+          <>
+            <div className="collapsible" data-open={!declining}>
+              <div>
+                <div className="flex gap-2 pt-4">
+                  <Button variant="success" size="sm" icon={Check} onClick={onApprove} disabled={busy || !canApprove}
+                    title={canApprove ? "Approve this refund" : "Refunds over $200 need a senior agent or admin"}>
+                    Approve refund
+                  </Button>
+                  <Button variant="secondary" size="sm" onClick={() => setDeclining(true)} disabled={busy}>Decline</Button>
+                  {!canApprove && <span className="self-center text-2xs text-zinc-500">Ask a senior agent to approve</span>}
+                </div>
+              </div>
+            </div>
+            <div className="collapsible" data-open={declining}>
+              <div>
+                <div className="flex gap-2 pt-4">
+                  <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why are you declining?"
+                    className="field h-8 flex-1 text-[13px]" autoFocus={declining} />
+                  <Button variant="dark" size="sm" onClick={() => onDecline(reason)} disabled={busy || !reason.trim()}>Decline refund</Button>
+                  <Button variant="ghost" size="sm" onClick={() => setDeclining(false)}>Cancel</Button>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
       </div>
-      <span className="text-xs font-semibold text-slate-600 tabular-nums w-8">{pct}%</span>
     </div>
-  )
+  );
 }
 
-// Render inline citation tags [chunk_id] as styled pills
-function CitedText({ text }) {
-  if (!text) return null
-  const parts = text.split(/(\[[^\]]+\])/g)
-  return (
-    <>
-      {parts.map((part, i) => {
-        if (/^\[[^\]]+\]$/.test(part)) {
-          const id = part.slice(1, -1)
-          return (
-            <span
-              key={i}
-              className="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded text-xs font-mono bg-violet-100 text-violet-700 border border-violet-200 leading-none align-baseline cursor-default"
-              title={`Citation: ${id}`}
-            >
-              {id.length > 20 ? id.slice(0, 20) + '…' : id}
-            </span>
-          )
-        }
-        return <span key={i}>{part}</span>
-      })}
-    </>
-  )
+/* ---------- Reply ---------- */
+
+function CitedText({ text, known, onCite }) {
+  if (!text) return null;
+  return text.split(/(\[[^\]]+\])/g).map((part, i) => {
+    const id = /^\[[^\]]+\]$/.test(part) ? part.slice(1, -1) : null;
+    if (!id) return <span key={i}>{part}</span>;
+    const clickable = known.has(id);
+    return (
+      <button
+        key={i}
+        type="button"
+        onClick={() => clickable && onCite(id)}
+        className={cx(
+          "mx-0.5 inline-flex translate-y-[-1px] items-center rounded-md px-1.5 py-px align-middle font-mono text-[10.5px] ring-1 ring-inset transition-colors",
+          clickable ? "bg-brand-50 text-brand-700 ring-brand-600/15 hover:bg-brand-100" : "cursor-default bg-zinc-100 text-zinc-500 ring-zinc-500/10",
+        )}
+        title={clickable ? "Show this source" : "Not one of the sources"}
+      >
+        {id.length > 22 ? id.slice(0, 22) + "…" : id}
+      </button>
+    );
+  });
 }
 
-function Toast({ message, type, onDismiss }) {
-  useEffect(() => {
-    const t = setTimeout(onDismiss, 3000)
-    return () => clearTimeout(t)
-  }, [onDismiss])
-
-  const styles = {
-    success: 'bg-emerald-600',
-    error: 'bg-red-600',
-    info: 'bg-violet-600',
-  }
-
-  return (
-    <div className={`fixed bottom-4 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded-xl text-white text-sm font-medium shadow-lg animate-fade-in ${styles[type]}`}>
-      {type === 'success' && (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-        </svg>
-      )}
-      {type === 'error' && (
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
-        </svg>
-      )}
-      {message}
-      <button onClick={onDismiss} className="ml-2 opacity-70 hover:opacity-100">×</button>
-    </div>
-  )
+function useAutosize(ref, value) {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.max(200, el.scrollHeight + 2)}px`;
+  }, [ref, value]);
 }
+
+/* ---------- Panel ---------- */
 
 export default function DraftReviewPanel({ ticket, onAction, onNext }) {
-  const [draftText, setDraftText] = useState('')
-  const [originalDraft, setOriginalDraft] = useState('')
-  const [citationsCollapsed, setCitationsCollapsed] = useState(false)
-  const [loading, setLoading] = useState(false)
-  const [toast, setToast] = useState(null)
-  const textareaRef = useRef(null)
+  const toast = useToast();
+  const draft = ticket?.draft;
+  const classification = ticket?.classification;
+  const citations = ticket?.citations || [];
+  // The fallback draft is a note to the agent, so the editor starts empty for them to write the reply.
+  const isFallback = !!draft && draft.confidence === 0 && !citations.length;
+  const decided = ["approved", "edited_sent", "rejected"].includes(ticket?.status);
+  const startText = isFallback && !decided ? "" : draft?.response_text || "";
+  const [draftText, setDraftText] = useState(startText);
+  const [loading, setLoading] = useState(false);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const [highlighted, setHighlighted] = useState(null);
+  const textareaRef = useRef(null);
+  useAutosize(textareaRef, draftText);
 
-  const draft = ticket?.draft
-  const classification = ticket?.classification
-  const citations = ticket?.citations || []
+  useEffect(() => setDraftText(startText), [ticket?.id, startText]);
 
-  // Reset draft text whenever ticket changes
-  useEffect(() => {
-    if (draft?.response_text) {
-      setDraftText(draft.response_text)
-      setOriginalDraft(draft.response_text)
-    } else {
-      setDraftText('')
-      setOriginalDraft('')
-    }
-  }, [ticket?.id, draft?.response_text])
+  const original = draft?.response_text || "";
+  const isModified = draftText !== original && draftText.trim() !== "";
+  const action = ticket?.proposed_action;
+  const refundPending = action?.status === "pending";
+  const isDecided = ["approved", "edited_sent", "rejected"].includes(ticket?.status);
+  const known = useMemo(() => new Set(citations.map((c) => c.chunk_id)), [citations]);
+  const cited = useMemo(() => [...new Set([...draftText.matchAll(/\[([^\]]+)\]/g)].map((m) => m[1]).filter((id) => known.has(id)))], [draftText, known]);
+  const words = draftText.trim() ? draftText.trim().split(/\s+/).length : 0;
 
-  const isModified = draftText !== originalDraft && draftText.trim() !== ''
-  const action = ticket?.proposed_action
-  const refundPending = action?.status === 'pending'
+  function focusCitation(id) {
+    setSourcesOpen(true);
+    setHighlighted(null);
+    requestAnimationFrame(() => {
+      setHighlighted(id);
+      setTimeout(() => document.getElementById(`cite-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+    });
+    setTimeout(() => setHighlighted((h) => (h === id ? null : h)), 1600);
+  }
 
-  async function handleRefund(approve, reason) {
-    setLoading(true)
+  async function run(fn, success, description, type = "success") {
+    setLoading(true);
     try {
-      if (approve) await approveRefund(ticket.id)
-      else await declineRefund(ticket.id, reason)
-      showToast(approve ? 'Refund approved' : 'Refund declined: check the reply still fits', approve ? 'success' : 'info')
-      onAction(ticket.id, approve ? 'refund_approved' : 'refund_declined')
+      await fn();
+      toast(success, { type, description });
+      await onAction(ticket.id);
     } catch (e) {
-      showToast(errorText(e), 'error')
+      toast("That didn't go through", { type: "error", description: errorText(e) });
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
   }
 
-  const showToast = (message, type = 'success') => setToast({ message, type })
+  const approve = () => run(() => approveTicket(ticket.id), "Reply sent", `${ticket.customer_name} will receive the AI draft as written.`);
+  const sendEdited = () => run(() => editSendTicket(ticket.id, draftText), "Edited reply sent", "Your edit is saved as an example for future drafts.");
+  const escalate = () => run(() => rejectTicket(ticket.id, "Rejected by agent"), "Escalated", "The ticket is with a person now; the draft was not sent.", "info");
+  const decideRefund = (ok, reason) =>
+    run(() => (ok ? approveRefund(ticket.id) : declineRefund(ticket.id, reason)),
+      ok ? "Refund approved" : "Refund declined",
+      ok ? "You can send the reply now." : "Check the reply still matches before you send it.", ok ? "success" : "info");
 
-  async function handleApprove() {
-    setLoading(true)
-    try {
-      await approveTicket(ticket.id)
-      showToast('Response approved and sent!', 'success')
-      onAction(ticket.id, 'approved')
-    } catch (e) {
-      showToast(errorText(e), 'error')
-    } finally {
-      setLoading(false)
+  const primary = isFallback
+    ? { label: "Send reply", icon: Send, onClick: sendEdited, variant: "primary" }
+    : isModified
+    ? { label: "Send edited reply", icon: Send, onClick: sendEdited, variant: "primary" }
+    : { label: "Approve & send", icon: Check, onClick: approve, variant: "success" };
+  const primaryDisabled = loading || refundPending || (isFallback && !isModified);
+
+  function onEditorKey(e) {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !primaryDisabled) {
+      e.preventDefault();
+      primary.onClick();
     }
   }
 
-  async function handleEditSend() {
-    setLoading(true)
-    try {
-      await editSendTicket(ticket.id, draftText)
-      showToast('Edited response sent! This will improve future drafts.', 'success')
-      onAction(ticket.id, 'edited_sent')
-    } catch (e) {
-      showToast(errorText(e), 'error')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  async function handleReject() {
-    setLoading(true)
-    try {
-      await rejectTicket(ticket.id, 'Rejected by agent')
-      showToast('Ticket escalated to human handling', 'info')
-      onAction(ticket.id, 'rejected')
-    } catch (e) {
-      showToast(errorText(e), 'error')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const isDecided = ['approved', 'edited_sent', 'rejected'].includes(ticket?.status)
-
-  if (!ticket) {
+  /* Still being drafted */
+  if (ticket.status === "new" || ticket.status === "processing") {
     return (
-      <div className="flex items-center justify-center h-full">
-        <p className="text-slate-400 text-sm">Select a ticket to review</p>
-      </div>
-    )
-  }
-
-  if (ticket.status === 'new') {
-    return (
-      <div className="flex flex-col items-center justify-center h-full gap-4 px-6">
-        <div className="w-14 h-14 rounded-full bg-violet-100 flex items-center justify-center">
-          <svg className="w-7 h-7 text-violet-500 animate-spin" fill="none" viewBox="0 0 24 24">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-          </svg>
-        </div>
-        <div className="text-center">
-          <p className="font-medium text-slate-700 mb-1">AI drafting response…</p>
-          <p className="text-xs text-slate-400">The multi-agent pipeline is classifying and drafting a response for this ticket.</p>
+      <div className="mx-auto w-full max-w-3xl px-6 py-8 animate-fade-in">
+        <div className="card overflow-hidden">
+          <div className="flex items-center gap-3 border-b border-zinc-100 px-5 py-4">
+            <span className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+              <Bot className="h-[18px] w-[18px]" />
+              <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-brand-500 ring-2 ring-white animate-pulse" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-zinc-900">The AI is working on this ticket</p>
+              <p className="text-xs text-zinc-500">Triage, account lookup and a sourced draft. This page updates by itself.</p>
+            </div>
+          </div>
+          <div className="space-y-3 p-5">
+            <Skeleton className="h-3.5 w-1/3" />
+            <Skeleton className="h-3 w-full" />
+            <Skeleton className="h-3 w-[92%]" />
+            <Skeleton className="h-3 w-[84%]" />
+            <Skeleton className="h-3 w-2/3" />
+          </div>
         </div>
       </div>
-    )
+    );
   }
 
   if (!draft) {
     return (
-      <div className="flex flex-col items-center justify-center h-full gap-3 px-6">
-        <div className="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center">
-          <svg className="w-6 h-6 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-          </svg>
-        </div>
-        <p className="text-slate-600 text-sm text-center">No draft available for this ticket.</p>
+      <div className="mx-auto w-full max-w-3xl px-6 py-8">
+        <Callout tone="warn" icon={AlertTriangle} title="No draft for this ticket">
+          The pipeline stopped before writing a reply ({ticket.status}). Handle it by hand or escalate it.
+        </Callout>
       </div>
-    )
+    );
   }
 
-  const catStyle = CATEGORY_STYLES[classification?.category] || CATEGORY_STYLES.other
+  const cat = CATEGORY[categoryOf(ticket)] || CATEGORY.other;
+  const pri = PRIORITY[ticket.priority] || PRIORITY.medium;
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Scrollable content */}
-      <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
-
-        {/* Classification Card */}
-        {classification && (
-          <div className={`rounded-xl border p-4 ${catStyle.bg} ${catStyle.border}`}>
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2">
-                <svg className="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-                </svg>
-                <span className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Classification</span>
-              </div>
-              <span className={`px-2.5 py-1 rounded-full text-xs font-bold capitalize ${catStyle.bg} ${catStyle.text}`}>
-                {classification.category}
-              </span>
-            </div>
-            <ConfidenceBar value={classification.confidence} />
-            {classification.reasoning && (
-              <p className="text-xs text-slate-600 mt-2 leading-relaxed italic">
-                "{classification.reasoning}"
-              </p>
-            )}
-          </div>
-        )}
-
-        {/* Proposed refund: decided before the reply goes out */}
-        {action && (
-          <RefundCard action={action} busy={loading}
-            onApprove={() => handleRefund(true)} onDecline={(reason) => handleRefund(false, reason)} />
-        )}
-
-        {/* KB Citations */}
-        {citations.length > 0 && (
-          <KBCitations
-            citations={citations}
-            collapsed={citationsCollapsed}
-            onToggle={() => setCitationsCollapsed(!citationsCollapsed)}
-          />
-        )}
-
-        {/* Suggested Action */}
-        {draft.suggested_action && (
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <span>AI suggests: <strong className="text-slate-700 capitalize">{draft.suggested_action.replace('_', ' ')}</strong></span>
-            {draft.tone_notes && <span className="text-slate-400">· {draft.tone_notes}</span>}
-          </div>
-        )}
-
-        {/* Groundedness check: figures in the draft that appear in none of the sources the AI was given */}
-        {!isDecided && ticket.unsupported_claims?.length > 0 && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
-            <strong>Check before sending:</strong>{' '}
-            {ticket.unsupported_claims.length === 1 ? 'this figure does' : 'these figures do'} not appear in any
-            source the AI was given: {ticket.unsupported_claims.map((c) => `"${c}"`).join(', ')}. Correct or remove it.
-          </div>
-        )}
-        {!isDecided && ticket.draft_rewritten && !ticket.unsupported_claims?.length && (
-          <p className="text-xs text-slate-400">
-            The AI rewrote its first draft once, because it stated figures that were not in the sources.
-          </p>
-        )}
-
-        {/* Draft Response Editor */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <svg className="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-              </svg>
-              <span className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Drafted Response</span>
-              {isModified && (
-                <span className="px-1.5 py-0.5 bg-blue-100 text-blue-600 text-xs rounded font-medium">
-                  Modified
-                </span>
-              )}
-            </div>
-            <span className="text-xs text-slate-400 tabular-nums">{draftText.length} chars</span>
-          </div>
-
-          {isDecided ? (
-            <div className="bg-slate-50 rounded-xl border border-slate-200 p-4">
-              <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">
-                <CitedText text={draftText} />
-              </p>
-            </div>
-          ) : (
-            <textarea
-              ref={textareaRef}
-              value={draftText}
-              onChange={e => setDraftText(e.target.value)}
-              disabled={loading}
-              rows={8}
-              className="w-full resize-none rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-violet-500 focus:border-transparent transition-shadow disabled:opacity-60 placeholder:text-slate-400"
-              placeholder="Draft response…"
-            />
-          )}
+    <div className="flex h-full min-h-0 flex-col">
+      {/* Header */}
+      <div className="flex h-14 shrink-0 items-center justify-between border-b border-zinc-200/80 bg-white/80 px-6 backdrop-blur">
+        <div className="flex min-w-0 items-center gap-2">
+          <Sparkles className="h-4 w-4 text-brand-500" />
+          <p className="whitespace-nowrap text-sm font-semibold text-zinc-900">AI review</p>
+          <span className="text-zinc-300">/</span>
+          <p className="truncate text-sm text-zinc-500">{ticket.subject}</p>
         </div>
-
-        {/* Decided banner */}
-        {isDecided && (
-          <div className={`flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium ${
-            ticket.status === 'approved' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
-            ticket.status === 'edited_sent' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
-            'bg-red-50 text-red-600 border border-red-200'
-          }`}>
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-            </svg>
-            {ticket.status === 'approved' && 'Response approved and sent'}
-            {ticket.status === 'edited_sent' && 'Edited response sent — saved as few-shot example'}
-            {ticket.status === 'rejected' && 'Escalated to human handling'}
-          </div>
-        )}
+        <Badge className={cat.chip} icon={cat.icon}>{cat.label}</Badge>
       </div>
 
-      {/* Action buttons — sticky footer */}
-      {!isDecided && (
-        <div className="flex-shrink-0 border-t border-slate-200 bg-white px-5 py-4">
-          <div className="flex gap-2.5">
-            {/* Approve */}
-            <button
-              onClick={handleApprove}
-              disabled={loading || isModified || refundPending}
-              className={`
-                flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150
-                ${!isModified && !refundPending
-                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm hover:shadow'
-                  : 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                }
-              `}
-              title={isModified ? 'Undo edits to approve original draft' : 'Approve & send original draft'}
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-              </svg>
-              Approve
-            </button>
-
-            {/* Edit & Send */}
-            <button
-              onClick={handleEditSend}
-              disabled={loading || !isModified || refundPending}
-              className={`
-                flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150
-                ${isModified && !refundPending
-                  ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm hover:shadow'
-                  : 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                }
-              `}
-              title={!isModified ? 'Edit the draft to enable this button' : 'Send edited response and save as example'}
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-              </svg>
-              Edit & Send
-            </button>
-
-            {/* Reject */}
-            <button
-              onClick={handleReject}
-              disabled={loading}
-              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-red-600 border-2 border-red-200 hover:bg-red-50 transition-all duration-150 disabled:opacity-50"
-              title="Reject and escalate to human agent"
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
-              </svg>
-              Escalate
-            </button>
+      {/* Body */}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-3xl space-y-4 px-6 py-6">
+          {/* Below 1600px the conversation column is hidden, so the customer's message leads here */}
+          <div className="card p-4 wide:hidden animate-fade-up">
+            <div className="flex items-center gap-2.5">
+              <Avatar name={ticket.customer_name} size="sm" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13px] font-medium text-zinc-900">{ticket.customer_name}</p>
+                <p className="truncate text-2xs text-zinc-500">{ticket.customer_email}</p>
+              </div>
+              <Badge className={pri.chip} icon={pri.icon}>{pri.label}</Badge>
+              <span className="tabular text-2xs text-zinc-400" title={parseServerDate(ticket.created_at)?.toLocaleString()}>{ago(ticket.created_at)}</span>
+            </div>
+            <p className="mt-3 text-[13px] font-semibold text-zinc-900">{ticket.subject}</p>
+            <p className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed text-zinc-700">{ticket.message}</p>
           </div>
 
-          {/* Helper text */}
-          <p className="text-xs text-slate-400 text-center mt-2.5">
-            {refundPending
-              ? 'Approve or decline the proposed refund first: the reply tells the customer what happens to their money'
-              : isModified
-              ? 'Your edit will be saved as a few-shot example to improve future drafts'
-              : 'Approve sends the original AI draft · Edit the text above to enable Edit & Send'}
-          </p>
+          {isDecided && (
+            <div className={cx(
+              "flex items-center gap-3 rounded-xl px-4 py-3.5 ring-1 ring-inset animate-fade-up",
+              ticket.status === "rejected" ? "bg-rose-50 ring-rose-600/15" : "bg-emerald-50 ring-emerald-600/15",
+            )}>
+              <span className={cx("inline-flex h-8 w-8 items-center justify-center rounded-full text-white animate-pop", ticket.status === "rejected" ? "bg-rose-500" : "bg-emerald-500")}>
+                {ticket.status === "rejected" ? <ShieldAlert className="h-4 w-4" /> : <Check className="h-4 w-4" strokeWidth={3} />}
+              </span>
+              <div className="flex-1">
+                <p className={cx("text-sm font-semibold", ticket.status === "rejected" ? "text-rose-900" : "text-emerald-900")}>
+                  {{ approved: "Reply sent as drafted", edited_sent: "Edited reply sent", rejected: "Escalated to a person" }[ticket.status]}
+                </p>
+                <p className={cx("text-xs", ticket.status === "rejected" ? "text-rose-700" : "text-emerald-700")}>
+                  {{ approved: "The AI's words went out unchanged.", edited_sent: "Saved as an example: similar tickets will draft closer to your edit.", rejected: "Nothing was sent to the customer." }[ticket.status]}
+                </p>
+              </div>
+              <Button variant="secondary" size="sm" iconRight={ArrowRight} onClick={onNext}>Next ticket</Button>
+            </div>
+          )}
+          {classification && !isFallback && <TriageCard classification={classification} draft={draft} />}
+
+          {isFallback && (
+            <Callout tone="neutral" icon={Bot} title="Over to you: the AI didn't draft this one">
+              It wasn't confident enough to reply on its own. Write the reply below, or escalate.
+              {classification?.reasoning && <span className="mt-1 block text-zinc-500">Triage note: {classification.reasoning}</span>}
+            </Callout>
+          )}
+
+          {action && <RefundCard action={action} busy={loading} onApprove={() => decideRefund(true)} onDecline={(r) => decideRefund(false, r)} />}
+
+          {!isDecided && ticket.unsupported_claims?.length > 0 && (
+            <Callout tone="warn" icon={AlertTriangle} title="Check before sending">
+              {ticket.unsupported_claims.length === 1 ? "This figure does" : "These figures do"} not appear in any source the AI was given:{" "}
+              {ticket.unsupported_claims.map((c, i) => (
+                <span key={c}>{i > 0 && ", "}<span className="rounded bg-amber-100/80 px-1 font-medium">{c}</span></span>
+              ))}
+              . Correct or remove {ticket.unsupported_claims.length === 1 ? "it" : "them"}.
+            </Callout>
+          )}
+          {!isDecided && ticket.draft_rewritten && !ticket.unsupported_claims?.length && (
+            <Callout tone="neutral" icon={Wand2}>
+              The first draft stated a figure that wasn't in the sources, so the AI rewrote it once. Every figure now has a source.
+            </Callout>
+          )}
+
+          {/* Reply */}
+          <div className="card overflow-hidden animate-fade-up" style={{ animationDelay: "60ms" }}>
+            <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-2.5">
+              <div className="flex items-center gap-2">
+                <PenLine className="h-3.5 w-3.5 text-zinc-400" />
+                <p className="text-[13px] font-semibold text-zinc-900">
+                  {{ approved: "Reply sent", edited_sent: "Original AI draft", rejected: "AI draft, not sent" }[ticket.status] || (isFallback ? "Your reply" : "Draft reply")}
+                </p>
+                <span className="text-2xs text-zinc-400">to {ticket.customer_email}</span>
+                {isModified && !isFallback && <Badge className="bg-sky-50 text-sky-700 ring-sky-600/15 animate-pop">Edited</Badge>}
+              </div>
+              {!isDecided && isModified && (
+                <Button variant="ghost" size="xs" icon={RotateCcw} onClick={() => setDraftText(startText)}>{isFallback ? "Clear" : "Reset to AI draft"}</Button>
+              )}
+            </div>
+
+            {isDecided ? (
+              <div className="whitespace-pre-wrap px-4 py-4 text-[13.5px] leading-relaxed text-zinc-800">
+                <CitedText text={draftText} known={known} onCite={focusCitation} />
+              </div>
+            ) : (
+              <textarea
+                ref={textareaRef}
+                value={draftText}
+                onChange={(e) => setDraftText(e.target.value)}
+                onKeyDown={onEditorKey}
+                disabled={loading}
+                aria-label="Reply to the customer"
+                spellCheck
+                className="block w-full resize-none border-0 bg-transparent px-4 py-4 text-[13.5px] leading-relaxed text-zinc-800 placeholder:text-zinc-400 focus:outline-none focus:ring-0 disabled:opacity-60"
+                placeholder="Write the reply…"
+              />
+            )}
+
+            <div className="flex flex-wrap items-center gap-2 border-t border-zinc-100 bg-zinc-50/60 px-4 py-2">
+              {cited.length > 0 ? (
+                <>
+                  <span className="text-2xs text-zinc-500">Cites</span>
+                  {cited.map((id) => (
+                    <button key={id} onClick={() => focusCitation(id)}
+                      className="rounded-md bg-white px-1.5 py-0.5 font-mono text-[10.5px] text-brand-700 ring-1 ring-inset ring-brand-600/15 transition-colors hover:bg-brand-50">
+                      {id}
+                    </button>
+                  ))}
+                </>
+              ) : (
+                <span className="text-2xs text-zinc-400">No sources cited</span>
+              )}
+              <span className="tabular ml-auto text-2xs text-zinc-400">{words} words</span>
+            </div>
+          </div>
+
+          <KBCitations citations={citations} open={sourcesOpen} onToggle={() => setSourcesOpen((v) => !v)} highlighted={highlighted} cited={cited} />
+
+        </div>
+      </div>
+
+      {/* Actions */}
+      {!isDecided && (
+        <div className="shrink-0 border-t border-zinc-200/80 bg-white/90 backdrop-blur">
+          <div className="mx-auto flex w-full max-w-3xl items-center gap-2 px-6 py-3">
+            <Button variant="danger" size="md" icon={CornerUpLeft} onClick={escalate} disabled={loading} title="Don't send; hand the ticket to a person">
+              Escalate
+            </Button>
+            <p className="mx-2 hidden flex-1 text-center text-2xs leading-snug text-zinc-500 md:block">
+              {refundPending
+                ? "Decide the refund first. The reply tells the customer what happens to their money."
+                : isFallback && !isModified
+                ? "The AI didn't draft this one. Write the reply above, or escalate."
+                : isModified
+                ? isFallback ? "Your reply is saved as an example for future drafts." : "Your edit becomes an example for future drafts."
+                : "Edit the text to send your own version."}
+            </p>
+            <Button variant={primary.variant} size="md" icon={primary.icon} onClick={primary.onClick} disabled={primaryDisabled} loading={loading}
+              className="ml-auto min-w-[168px]" title={refundPending ? "Decide the refund first" : isFallback && !isModified ? "Write a reply first" : `${primary.label} (${isMac ? "⌘" : "Ctrl"}+Enter)`}>
+              {primary.label}
+              {!primaryDisabled && <span className="ml-1 hidden rounded-md bg-white/15 px-1.5 py-px text-[10px] font-medium text-white/80 ring-1 ring-inset ring-white/20 sm:inline">{isMac ? "⌘" : "Ctrl"} ↵</span>}
+            </Button>
+          </div>
         </div>
       )}
-
-      {/* Toast */}
-      {toast && (
-        <Toast
-          message={toast.message}
-          type={toast.type}
-          onDismiss={() => setToast(null)}
-        />
-      )}
     </div>
-  )
+  );
 }

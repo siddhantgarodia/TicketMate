@@ -1,43 +1,59 @@
+import { Trophy, Users } from "lucide-react";
+import { Avatar, CardHeader, EmptyState, ProgressBar, cx } from "../ui/primitives";
+import { ROLE } from "../ui/tokens";
+
 export default function AgentLeaderboard({ data }) {
+  const sorted = [...data].sort((a, b) => b.tickets_handled - a.tickets_handled);
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-4">
-      <h3 className="text-sm font-semibold text-slate-700 mb-4">Agent Leaderboard</h3>
-      {data.length === 0 ? (
-        <p className="text-sm text-slate-400 text-center py-6">No agent data for this window</p>
+    <div className="card p-5 animate-fade-up">
+      <CardHeader title="Agents" description="Who reviewed what, how often the AI draft went out as written, and how much it was edited" icon={Trophy} />
+      {sorted.length === 0 ? (
+        <EmptyState icon={Users} title="No reviews yet" className="py-10">No one has reviewed a ticket in this range.</EmptyState>
       ) : (
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-slate-100 text-xs text-slate-500 uppercase tracking-wide">
-              <th className="text-left pb-2 font-medium">Agent</th>
-              <th className="text-left pb-2 font-medium">Role</th>
-              <th className="text-right pb-2 font-medium">Handled</th>
-              <th className="text-right pb-2 font-medium">Approval %</th>
-              <th className="text-right pb-2 font-medium">Avg Edit Dist</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.map((a) => (
-              <tr key={a.user_id} className="border-b border-slate-50 hover:bg-slate-50">
-                <td className="py-2">
-                  <div className="font-medium text-slate-800">{a.user_full_name}</div>
-                  <div className="text-xs text-slate-400">{a.user_email}</div>
-                </td>
-                <td className="py-2 text-slate-500 capitalize">{a.role}</td>
-                <td className="py-2 text-right font-semibold text-slate-700">{a.tickets_handled}</td>
-                <td className="py-2 text-right">
-                  <span
-                    className={`font-semibold ${
-                      a.approval_rate >= 80 ? "text-green-600" : a.approval_rate >= 50 ? "text-amber-600" : "text-red-500"
-                    }`}
-                  >
-                    {a.approval_rate}%
-                  </span>
-                </td>
-                <td className="py-2 text-right text-slate-600">{a.avg_edit_distance.toFixed(3)}</td>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-zinc-100 text-2xs text-zinc-500">
+                <th className="w-8 pb-2 text-left font-medium">#</th>
+                <th className="pb-2 text-left font-medium">Agent</th>
+                <th className="pb-2 text-left font-medium">Role</th>
+                <th className="pb-2 text-right font-medium">Handled</th>
+                <th className="w-48 pb-2 pl-6 text-left font-medium">Sent as drafted</th>
+                <th className="pb-2 text-right font-medium" title="0 = no edits, 1 = full rewrite">Edit distance</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {sorted.map((a, i) => {
+                const role = ROLE[a.role] || ROLE.specialist;
+                return (
+                  <tr key={a.user_id} className="border-b border-zinc-50 last:border-0 transition-colors hover:bg-zinc-50/70 animate-fade-up" style={{ animationDelay: `${i * 40}ms` }}>
+                    <td className="tabular py-3 text-xs text-zinc-400">{i + 1}</td>
+                    <td className="py-3">
+                      <div className="flex items-center gap-2.5">
+                        <Avatar name={a.user_full_name} size="sm" />
+                        <div className="min-w-0">
+                          <p className="truncate text-[13px] font-medium text-zinc-900">{a.user_full_name}</p>
+                          <p className="truncate text-2xs text-zinc-500">{a.user_email}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-3">
+                      <span className={cx("rounded px-1.5 py-0.5 text-[10px] font-semibold ring-1 ring-inset", role.chip)}>{role.label}</span>
+                    </td>
+                    <td className="tabular py-3 text-right text-[13px] font-semibold text-zinc-900">{a.tickets_handled}</td>
+                    <td className="py-3 pl-6">
+                      <div className="flex items-center gap-2.5">
+                        <ProgressBar value={a.approval_rate} className="w-24" delay={i * 60} />
+                        <span className="tabular text-xs text-zinc-700">{a.approval_rate}%</span>
+                      </div>
+                    </td>
+                    <td className="tabular py-3 text-right text-xs text-zinc-600">{a.avg_edit_distance.toFixed(3)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

@@ -1,86 +1,76 @@
-import React, { useState } from 'react'
+import { useEffect, useState } from "react";
+import { BookOpen, ChevronDown, Database, FileText } from "lucide-react";
+import { Badge, cx } from "../ui/primitives";
+import { CATEGORY } from "../ui/tokens";
 
-const NS_STYLES = {
-  billing: 'bg-blue-100 text-blue-700 border-blue-200',
-  technical: 'bg-purple-100 text-purple-700 border-purple-200',
-  refund: 'bg-orange-100 text-orange-700 border-orange-200',
-  other: 'bg-slate-100 text-slate-600 border-slate-200',
-}
+function SourceCard({ citation, highlighted, index, isCited }) {
+  const [open, setOpen] = useState(false);
+  const isAccount = citation.chunk_id === "account";
+  const cat = CATEGORY[citation.namespace] || CATEGORY.other;
+  const Icon = isAccount ? Database : FileText;
 
-function CitationCard({ citation }) {
-  const [expanded, setExpanded] = useState(false)
-  const nsStyle = NS_STYLES[citation.namespace] || NS_STYLES.other
-  const preview = citation.content.slice(0, 200)
-  const hasMore = citation.content.length > 200
-
-  return (
-    <div className="border border-slate-200 rounded-lg overflow-hidden bg-white transition-shadow hover:shadow-sm">
-      <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 border-b border-slate-200">
-        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-mono font-semibold border ${nsStyle}`}>
-          {citation.chunk_id.slice(0, 24)}{citation.chunk_id.length > 24 ? '…' : ''}
-        </span>
-        <span className="text-xs text-slate-500 flex items-center gap-1 ml-auto">
-          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-          </svg>
-          {citation.source_file}
-        </span>
-      </div>
-      <div className="px-3 py-2.5">
-        <p className="text-xs text-slate-600 leading-relaxed">
-          {expanded ? citation.content : preview}
-          {hasMore && !expanded && '…'}
-        </p>
-        {hasMore && (
-          <button
-            onClick={() => setExpanded(!expanded)}
-            className="mt-1.5 text-xs text-violet-600 hover:text-violet-700 font-medium flex items-center gap-1"
-          >
-            {expanded ? (
-              <>Show less <span className="rotate-180 inline-block">▾</span></>
-            ) : (
-              <>Show more <span>▾</span></>
-            )}
-          </button>
-        )}
-      </div>
-    </div>
-  )
-}
-
-export default function KBCitations({ citations, collapsed, onToggle }) {
-  if (!citations || citations.length === 0) return null
+  useEffect(() => {
+    if (highlighted) setOpen(true);
+  }, [highlighted]);
 
   return (
-    <div className="border border-slate-200 rounded-xl overflow-hidden">
-      <button
-        onClick={onToggle}
-        className="w-full flex items-center justify-between px-4 py-3 bg-slate-50 hover:bg-slate-100 transition-colors border-b border-slate-200"
-      >
-        <div className="flex items-center gap-2">
-          <svg className="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-          </svg>
-          <span className="text-sm font-semibold text-slate-700">KB Citations</span>
-          <span className="bg-violet-100 text-violet-700 text-xs px-2 py-0.5 rounded-full font-medium">
-            {citations.length}
-          </span>
-        </div>
-        <svg
-          className={`w-4 h-4 text-slate-400 transition-transform ${collapsed ? '' : 'rotate-180'}`}
-          fill="none" viewBox="0 0 24 24" stroke="currentColor"
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
-      </button>
-
-      {!collapsed && (
-        <div className="p-3 space-y-2 bg-white">
-          {citations.map((c, i) => (
-            <CitationCard key={`${c.chunk_id}-${i}`} citation={c} />
-          ))}
-        </div>
+    <div
+      id={`cite-${citation.chunk_id}`}
+      style={{ animationDelay: `${index * 35}ms` }}
+      className={cx(
+        "scroll-mt-24 rounded-xl bg-white ring-1 ring-inset transition-shadow duration-200 animate-fade-up",
+        highlighted ? "ring-brand-300 animate-flash" : "ring-zinc-200/80 hover:ring-zinc-300",
       )}
+    >
+      <button onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left" aria-expanded={open}>
+        <span className={cx("inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg", isAccount ? "bg-emerald-50 text-emerald-600" : cat.soft + " " + cat.text)}>
+          <Icon className="h-3.5 w-3.5" strokeWidth={2} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[13px] font-medium text-zinc-800 first-letter:uppercase">
+            {isAccount ? "Customer account" : citation.source_file.replace(/\.md$/, "").replace(/_/g, " ")}
+          </p>
+          <p className="truncate font-mono text-[10.5px] text-zinc-400">{citation.chunk_id} · {citation.source_file}</p>
+        </div>
+        {isCited && <Badge className="bg-brand-50 text-brand-700 ring-brand-600/15">Cited</Badge>}
+        {!isAccount && <Badge className={cat.chip}>{cat.label} KB</Badge>}
+        <ChevronDown className={cx("h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-300 ease-out-expo", open && "rotate-180")} />
+      </button>
+      <div className="collapsible" data-open={open}>
+        <div>
+          <p className="whitespace-pre-wrap border-t border-zinc-100 px-3.5 py-3 text-xs leading-relaxed text-zinc-600">{citation.content}</p>
+        </div>
+      </div>
     </div>
-  )
+  );
+}
+
+export default function KBCitations({ citations, open, onToggle, highlighted, cited = [] }) {
+  if (!citations?.length) return null;
+  const used = citations.filter((c) => cited.includes(c.chunk_id)).length;
+  return (
+    <div className="card overflow-hidden">
+      <button onClick={onToggle} className="flex w-full items-center gap-2.5 px-4 py-3 text-left transition-colors hover:bg-zinc-50/70" aria-expanded={open}>
+        <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-50 text-zinc-500 ring-1 ring-inset ring-zinc-200/80">
+          <BookOpen className="h-3.5 w-3.5" />
+        </span>
+        <div className="flex-1">
+          <p className="text-sm font-semibold text-zinc-900">Sources the AI was given</p>
+          <p className="text-2xs text-zinc-500">
+            {citations.length} sources{cited.length ? ` · ${used} cited in the reply` : ""}
+          </p>
+        </div>
+        <ChevronDown className={cx("h-4 w-4 text-zinc-400 transition-transform duration-300 ease-out-expo", open && "rotate-180")} />
+      </button>
+      <div className="collapsible" data-open={open}>
+        <div>
+          <div className="space-y-2 border-t border-zinc-100 bg-zinc-50/50 p-3">
+            {citations.map((c, i) => (
+              <SourceCard key={`${c.chunk_id}-${i}`} index={i} citation={c} highlighted={highlighted === c.chunk_id} isCited={cited.includes(c.chunk_id)} />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }

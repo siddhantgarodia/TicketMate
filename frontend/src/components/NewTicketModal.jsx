@@ -1,93 +1,107 @@
 import { useState } from "react";
+import { AlertCircle, MessageSquarePlus, Send } from "lucide-react";
 import { createTicket } from "../api";
+import Modal from "../ui/Modal";
+import { Button, Callout, Field, cx } from "../ui/primitives";
+import { PRIORITY } from "../ui/tokens";
+import { errorText } from "../ui/toast";
+
+const MIN = 10;
+const MAX = 5000;
 
 export default function NewTicketModal({ onClose, onCreated }) {
-  const [form, setForm] = useState({
-    customer_name: "",
-    customer_email: "",
-    subject: "",
-    message: "",
-    priority: "medium",
-  });
+  const [form, setForm] = useState({ customer_name: "", customer_email: "", subject: "", message: "", priority: "medium" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  function handleChange(e) {
-    setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
-  }
+  const set = (name) => (e) => setForm((f) => ({ ...f, [name]: e.target.value }));
+  const len = form.message.trim().length;
 
   async function handleSubmit(e) {
-    e.preventDefault();
+    e?.preventDefault();
     setError("");
     setLoading(true);
     try {
       const ticket = await createTicket(form);
       onCreated(ticket);
     } catch (err) {
-      setError(err.response?.data?.detail || "Failed to create ticket");
+      setError(errorText(err));
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-      <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-lg">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-gray-800">New Ticket</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">&times;</button>
+    <Modal
+      onClose={onClose}
+      icon={MessageSquarePlus}
+      title="New ticket"
+      description="Log a customer message. The AI triages it and drafts a reply for review."
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button variant="dark" icon={Send} type="submit" form="new-ticket" loading={loading} disabled={loading || len < MIN}>
+            Create ticket
+          </Button>
+        </>
+      }
+    >
+      <form id="new-ticket" onSubmit={handleSubmit} className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Customer name">
+            <input required value={form.customer_name} onChange={set("customer_name")} className="field" placeholder="Priya Sharma" maxLength={100} />
+          </Field>
+          <Field label="Customer email">
+            <input type="email" required value={form.customer_email} onChange={set("customer_email")} className="field" placeholder="priya@example.com" />
+          </Field>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Customer Name</label>
-              <input name="customer_name" required value={form.customer_name} onChange={handleChange}
-                className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-700 mb-1">Customer Email</label>
-              <input name="customer_email" type="email" required value={form.customer_email} onChange={handleChange}
-                className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-            </div>
-          </div>
+        <Field label="Subject">
+          <input required value={form.subject} onChange={set("subject")} className="field" placeholder="Charged twice this month" maxLength={200} />
+        </Field>
 
-          <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">Subject</label>
-            <input name="subject" required value={form.subject} onChange={handleChange}
-              className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <div>
+          <div className="mb-1.5 flex items-baseline justify-between">
+            <label htmlFor="nt-message" className="text-xs font-medium text-zinc-700">Message</label>
+            <span className={cx("tabular text-2xs transition-colors", len > 0 && len < MIN ? "text-amber-600" : "text-zinc-400")}>
+              {len < MIN && len > 0 ? `${MIN - len} more characters` : `${form.message.length} / ${MAX}`}
+            </span>
           </div>
+          <textarea
+            id="nt-message" required rows={5} maxLength={MAX} value={form.message} onChange={set("message")}
+            onKeyDown={(e) => (e.metaKey || e.ctrlKey) && e.key === "Enter" && len >= MIN && handleSubmit()}
+            className="field resize-none leading-relaxed"
+            placeholder="Paste the customer's message as they wrote it."
+          />
+        </div>
 
-          <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">Message</label>
-            <textarea name="message" required rows={4} value={form.message} onChange={handleChange}
-              className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none" />
+        <div>
+          <span id="nt-priority" className="mb-1.5 block text-xs font-medium text-zinc-700">Priority</span>
+          <div className="grid grid-cols-3 gap-2" role="group" aria-labelledby="nt-priority">
+            {["low", "medium", "high"].map((p) => {
+              const meta = PRIORITY[p];
+              const active = form.priority === p;
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, priority: p }))}
+                  aria-pressed={active}
+                  className={cx(
+                    "flex h-9 items-center justify-center gap-2 rounded-lg text-[13px] font-medium ring-1 ring-inset transition-all duration-150",
+                    active ? "bg-zinc-900 text-white ring-zinc-900 shadow-xs" : "bg-white text-zinc-600 ring-zinc-200 hover:ring-zinc-300 hover:text-zinc-900",
+                  )}
+                >
+                  <span className={cx("h-1.5 w-1.5 rounded-full", meta.dot)} />
+                  {meta.label}
+                </button>
+              );
+            })}
           </div>
+        </div>
 
-          <div>
-            <label className="block text-xs font-medium text-gray-700 mb-1">Priority</label>
-            <select name="priority" value={form.priority} onChange={handleChange}
-              className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
-            </select>
-          </div>
-
-          {error && <p className="text-sm text-red-600 bg-red-50 rounded px-3 py-2">{error}</p>}
-
-          <div className="flex gap-3 pt-2">
-            <button type="button" onClick={onClose}
-              className="flex-1 border border-gray-300 text-gray-700 rounded-lg py-2 text-sm hover:bg-gray-50 transition-colors">
-              Cancel
-            </button>
-            <button type="submit" disabled={loading}
-              className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg py-2 text-sm font-medium transition-colors disabled:opacity-50">
-              {loading ? "Creating…" : "Create ticket"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        {error && <Callout tone="danger" icon={AlertCircle}>{error}</Callout>}
+      </form>
+    </Modal>
   );
 }

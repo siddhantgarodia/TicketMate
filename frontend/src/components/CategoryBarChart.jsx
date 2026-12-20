@@ -1,28 +1,37 @@
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend, CartesianGrid } from "recharts";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { LayoutGrid } from "lucide-react";
+import { CHART, ChartCard, ChartTooltip, DataTable, Legend } from "../ui/chart";
+import { EmptyState } from "../ui/primitives";
+import { CATEGORY } from "../ui/tokens";
+
+const label = (c) => CATEGORY[c]?.label || c;
 
 export default function CategoryBarChart({ data }) {
-  const formatted = data.map((d) => ({
-    name: d.category,
-    Tickets: d.count,
-    "SLA Breaches": d.sla_breach_count,
-  }));
+  const rows = data.map((d) => ({ name: label(d.category), tickets: d.count, breaches: d.sla_breach_count }));
+
+  const chart = rows.length ? (
+    <ResponsiveContainer width="100%" height={232}>
+      <BarChart data={rows} margin={{ top: 8, right: 8, left: -18, bottom: 0 }} barGap={2} barCategoryGap="28%">
+        <CartesianGrid vertical={false} stroke={CHART.grid} />
+        <XAxis dataKey="name" tick={CHART.tick} tickLine={false} axisLine={{ stroke: CHART.axis }} tickMargin={8} />
+        <YAxis tick={CHART.tick} tickLine={false} axisLine={false} allowDecimals={false} width={44} />
+        <Tooltip cursor={{ fill: "rgb(244 244 245 / 0.7)", radius: 6 }} content={<ChartTooltip />} animationDuration={150} />
+        <Bar dataKey="tickets" name="tickets" fill={CHART.accent} radius={[4, 4, 0, 0]} maxBarSize={24} animationDuration={800} />
+        <Bar dataKey="breaches" name="SLA breaches" fill={CHART.critical} radius={[4, 4, 0, 0]} maxBarSize={24} animationDuration={800} animationBegin={120} />
+      </BarChart>
+    </ResponsiveContainer>
+  ) : (
+    <EmptyState icon={LayoutGrid} title="No tickets in this range" className="py-16" />
+  );
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-4">
-      <h3 className="text-sm font-semibold text-slate-700 mb-4">Category Breakdown</h3>
-      <ResponsiveContainer width="100%" height={220}>
-        <BarChart data={formatted} margin={{ top: 4, right: 8, left: -20, bottom: 4 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-          <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-          <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
-          <Tooltip
-            contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid #e2e8f0" }}
-          />
-          <Legend wrapperStyle={{ fontSize: 11 }} />
-          <Bar dataKey="Tickets" fill="#6366f1" radius={[4, 4, 0, 0]} />
-          <Bar dataKey="SLA Breaches" fill="#f87171" radius={[4, 4, 0, 0]} />
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
+    <ChartCard
+      title="By category"
+      description="Tickets and SLA breaches per category"
+      icon={LayoutGrid}
+      legend={rows.length > 0 && <Legend items={[{ label: "Tickets", color: CHART.accent }, { label: "SLA breaches", color: CHART.critical }]} />}
+      chart={chart}
+      table={<DataTable head={["Category", "Tickets", "SLA breaches"]} rows={rows.map((r) => [r.name, r.tickets, r.breaches])} />}
+    />
   );
 }

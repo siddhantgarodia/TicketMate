@@ -1,33 +1,103 @@
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
-import { format, parseISO } from "date-fns";
+import { useMemo } from "react";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { format } from "date-fns";
+import { Activity } from "lucide-react";
+import { parseServerDate } from "../time.js";
+import { CHART, ChartCard, ChartTooltip, DataTable } from "../ui/chart";
+import { EmptyState } from "../ui/primitives";
+
+const HOUR = 3600e3;
+const DAY = 24 * HOUR;
+
+// The API returns only the hours that had tickets. Fill the gaps with zeros so the line doesn't
+// skip quiet periods, and switch to days when the range is longer than two days.
+export function toSeries(data) {
+  if (!data.length) return { points: [], daily: false };
+  const stamps = data.map((d) => ({ t: parseServerDate(d.timestamp).getTime(), count: d.count }));
+  const first = Math.min(...stamps.map((s) => s.t));
+  const last = Math.max(...stamps.map((s) => s.t));
+  const daily = last - first > 2 * DAY;
+  const floor = (t) => {
+    if (!daily) return Math.floor(t / HOUR) * HOUR;
+    const d = new Date(t);
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  };
+  const sums = new Map();
+  for (const s of stamps) sums.set(floor(s.t), (sums.get(floor(s.t)) || 0) + s.count);
+  const points = [];
+  for (let t = floor(first); t <= floor(last); ) {
+    points.push({ t, count: sums.get(t) || 0 });
+    if (daily) {
+      const d = new Date(t);
+      d.setDate(d.getDate() + 1);
+      t = d.getTime();
+    } else t += HOUR;
+  }
+  return { points, daily };
+}
 
 export default function TimeSeriesChart({ data }) {
-  const formatted = data.map((d) => ({
-    ...d,
-    label: format(parseISO(d.timestamp), "MMM d HH:mm"),
-  }));
+  const { points, daily } = useMemo(() => toSeries(data), [data]);
+  const total = points.reduce((n, p) => n + p.count, 0);
+  const peak = points.reduce((m, p) => (p.count > m.count ? p : m), { count: 0 });
+  const tickFmt = (t) => format(t, daily ? "MMM d" : points.length > 24 ? "MMM d HH:mm" : "HH:mm");
+  const fullFmt = (t) => format(t, daily ? "EEE, MMM d" : "EEE, MMM d · HH:mm");
+
+  const chart = points.length ? (
+    <ResponsiveContainer width="100%" height={232}>
+      <AreaChart data={points} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+        <defs>
+          <linearGradient id="vol-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={CHART.accent} stopOpacity={0.16} />
+            <stop offset="100%" stopColor={CHART.accent} stopOpacity={0.01} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid vertical={false} stroke={CHART.grid} />
+        <XAxis
+          dataKey="t" type="number" scale="time" domain={["dataMin", "dataMax"]} tickFormatter={tickFmt}
+          tick={CHART.tick} tickLine={false} axisLine={{ stroke: CHART.axis }} minTickGap={28} tickMargin={8}
+        />
+        <YAxis tick={CHART.tick} tickLine={false} axisLine={false} allowDecimals={false} width={44} />
+        <Tooltip
+          cursor={{ stroke: "#a1a1aa", strokeWidth: 1 }}
+          content={<ChartTooltip labelFormatter={(t) => fullFmt(t)} />}
+          animationDuration={150}
+        />
+        <Area
+          type="linear" dataKey="count" name="tickets" stroke={CHART.accent} strokeWidth={2} fill="url(#vol-fill)"
+          strokeLinecap="round" strokeLinejoin="round" dot={false}
+          activeDot={{ r: 4.5, fill: CHART.accent, stroke: "#fff", strokeWidth: 2 }}
+          animationDuration={900} animationEasing="ease-out"
+        />
+      </AreaChart>
+    </ResponsiveContainer>
+  ) : (
+    <EmptyState icon={Activity} title="No tickets in this range" className="py-16" />
+  );
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-4">
-      <h3 className="text-sm font-semibold text-slate-700 mb-4">Ticket Volume Over Time</h3>
-      <ResponsiveContainer width="100%" height={220}>
-        <LineChart data={formatted} margin={{ top: 4, right: 8, left: -20, bottom: 4 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-          <XAxis dataKey="label" tick={{ fontSize: 11 }} interval="preserveStartEnd" />
-          <YAxis tick={{ fontSize: 11 }} allowDecimals={false} />
-          <Tooltip
-            contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid #e2e8f0" }}
-          />
-          <Line
-            type="monotone"
-            dataKey="count"
-            stroke="#6366f1"
-            strokeWidth={2}
-            dot={false}
-            name="Tickets"
-          />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
+    <ChartCard
+      title="Ticket volume"
+      description={`Tickets created per ${daily ? "day" : "hour"}`}
+      icon={Activity}
+      stat={
+        points.length > 0 && (
+          <div className="flex items-baseline gap-4">
+            <p className="text-2xl font-semibold tracking-[-0.02em] text-zinc-900">{total.toLocaleString()}</p>
+            <p className="text-xs text-zinc-500">
+              Busiest {daily ? "day" : "hour"}: <span className="font-medium text-zinc-700">{peak.count}</span>
+              {peak.t ? ` on ${fullFmt(peak.t)}` : ""}
+            </p>
+          </div>
+        )
+      }
+      chart={chart}
+      table={
+        <div className="max-h-[260px] overflow-y-auto pr-1">
+          <DataTable head={[daily ? "Day" : "Hour", "Tickets"]} rows={points.filter((p) => p.count).map((p) => [fullFmt(p.t), p.count])} />
+        </div>
+      }
+    />
   );
 }

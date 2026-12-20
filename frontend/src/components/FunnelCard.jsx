@@ -1,4 +1,8 @@
 // Ticket funnel from backend/sql/funnel.sql: created -> AI draft -> reviewed -> sent unchanged.
+import { Bot, Clock, Filter, Loader2, PenLine, ShieldAlert } from "lucide-react";
+import { CHART } from "../ui/chart";
+import { AnimatedNumber, CardHeader, ProgressBar } from "../ui/primitives";
+
 const pct = (n, d) => (d ? Math.round((100 * n) / d) : 0);
 
 export default function FunnelCard({ funnel }) {
@@ -9,38 +13,46 @@ export default function FunnelCard({ funnel }) {
     { label: "Sent unchanged", value: funnel.sent_unchanged },
   ];
   const notes = [
-    `${funnel.fallback} sent to a person with no AI draft (low confidence or "other")`,
-    `${funnel.awaiting_review} AI drafts awaiting review`,
-    `${funnel.sent_edited} sent after edits, ${funnel.rejected} rejected`,
+    { icon: Bot, text: `${funnel.fallback} went to a person with no AI draft (low confidence or "other")` },
+    { icon: Clock, text: `${funnel.awaiting_review} AI drafts awaiting review` },
+    { icon: PenLine, text: `${funnel.sent_edited} sent after edits` },
+    { icon: ShieldAlert, text: `${funnel.rejected} escalated` },
   ];
-  if (funnel.no_draft_yet) notes.push(`${funnel.no_draft_yet} still processing`);
+  if (funnel.no_draft_yet) notes.push({ icon: Loader2, text: `${funnel.no_draft_yet} not drafted yet` });
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-4">
-      <div className="flex items-baseline justify-between mb-4">
-        <h3 className="text-sm font-semibold text-slate-700">Ticket Funnel</h3>
-        <span className="text-xs text-slate-500">
-          Automation rate <strong className="text-slate-800 text-sm">{funnel.automation_rate}%</strong>
-          <span className="text-slate-400"> · sent unchanged / created</span>
-        </span>
+    <div className="card flex flex-col p-5 animate-fade-up">
+      <CardHeader title="Ticket funnel" description="From a new ticket to a reply sent without edits" icon={Filter} />
+
+      <div className="mt-4 flex items-baseline gap-2">
+        <p className="text-2xl font-semibold tracking-[-0.02em] text-zinc-900">
+          <AnimatedNumber value={funnel.automation_rate} decimals={1} suffix="%" />
+        </p>
+        <p className="text-xs text-zinc-500">automation rate · sent unchanged ÷ created</p>
       </div>
-      <div className="space-y-2.5">
-        {steps.map((s) => (
+
+      <div className="mt-5 space-y-3.5">
+        {steps.map((s, i) => (
           <div key={s.label}>
-            <div className="flex justify-between text-xs text-slate-600 mb-1">
-              <span>{s.label}</span>
-              <span className="tabular-nums">
-                {s.value} <span className="text-slate-400">({pct(s.value, funnel.created)}%)</span>
+            <div className="mb-1.5 flex items-baseline justify-between text-xs">
+              <span className="text-zinc-600">{s.label}</span>
+              <span className="tabular text-zinc-500">
+                <span className="font-semibold text-zinc-900">{s.value}</span> · {pct(s.value, funnel.created)}%
               </span>
             </div>
-            <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
-              <div className="h-full bg-indigo-500 rounded-full" style={{ width: `${pct(s.value, funnel.created)}%` }} />
-            </div>
+            {/* Each stage takes its step of the ordinal ramp: darker is earlier */}
+            <ProgressBar value={pct(s.value, funnel.created)} color={CHART.ordinal[i]} className="h-2" delay={i * 90} />
           </div>
         ))}
       </div>
-      <ul className="mt-4 space-y-0.5 text-xs text-slate-500">
-        {notes.map((n) => <li key={n}>· {n}</li>)}
+
+      <ul className="mt-5 grid grid-cols-1 gap-x-4 gap-y-1.5 border-t border-zinc-100 pt-4 sm:grid-cols-2">
+        {notes.map(({ icon: Icon, text }) => (
+          <li key={text} className="flex items-start gap-1.5 text-2xs leading-relaxed text-zinc-500">
+            <Icon className="mt-0.5 h-3 w-3 shrink-0 text-zinc-400" />
+            {text}
+          </li>
+        ))}
       </ul>
     </div>
   );
