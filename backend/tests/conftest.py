@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 
 # Test settings must exist before config.py is imported anywhere.
-_tmp = tempfile.mkdtemp(prefix="supporttriangle-test-")
+_tmp = tempfile.mkdtemp(prefix="ticketmate-test-")
 os.environ.update({
     "SQLITE_PATH": str(Path(_tmp) / "test.db"),
     "GROQ_API_KEY": os.environ.get("GROQ_API_KEY") or "test-key-not-used",

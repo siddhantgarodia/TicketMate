@@ -28,7 +28,7 @@ export default function Sidebar() {
       {/* Brand */}
       <div className="flex h-[68px] items-center gap-2.5 px-3.5 lg:px-4">
         <LogoMark className="h-9 w-9" />
-        <p className="hidden text-[15px] font-semibold tracking-[-0.015em] text-zinc-900 lg:block">SupportTriangle</p>
+        <p className="hidden text-[15px] font-semibold tracking-[-0.015em] text-zinc-900 lg:block">TicketMate</p>
       </div>
 
       {/* Navigation */}

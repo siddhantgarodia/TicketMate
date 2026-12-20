@@ -92,7 +92,7 @@ def client():
 
 
 def _h(client):
-    r = client.post("/auth/login", data={"username": "senior@supporttriangle.com", "password": "senior123"})
+    r = client.post("/auth/login", data={"username": "senior@ticketmate.demo", "password": "senior123"})
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
 
 

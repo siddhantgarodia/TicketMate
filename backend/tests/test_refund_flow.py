@@ -50,8 +50,8 @@ def _new_ticket(client, headers, email):
 
 
 def test_refund_needs_a_decision_before_the_reply(client):
-    specialist_h = _login(client, "refund@supporttriangle.com", "refund123")
-    senior_h = _login(client, "senior@supporttriangle.com", "senior123")
+    specialist_h = _login(client, "refund@ticketmate.demo", "refund123")
+    senior_h = _login(client, "senior@ticketmate.demo", "senior123")
 
     t = _new_ticket(client, specialist_h, "fatima@arabtech.ae")
     pa = t["proposed_action"]
@@ -70,7 +70,7 @@ def test_refund_needs_a_decision_before_the_reply(client):
 
 
 def test_small_refund_can_be_declined_by_a_specialist(client):
-    h = _login(client, "refund@supporttriangle.com", "refund123")
+    h = _login(client, "refund@ticketmate.demo", "refund123")
     t = _new_ticket(client, h, "i.martin@consultancy.fr")
     assert t["proposed_action"]["amount"] == 99.0 and not t["proposed_action"]["needs_manager"]
     r = client.post(f"/tickets/{t['id']}/refund/decline", headers=h, json={"reason": "Customer withdrew the request"})
@@ -78,7 +78,7 @@ def test_small_refund_can_be_declined_by_a_specialist(client):
 
 
 def test_unknown_customer_gets_no_refund_proposal(client):
-    h = _login(client, "refund@supporttriangle.com", "refund123")
+    h = _login(client, "refund@ticketmate.demo", "refund123")
     t = _new_ticket(client, h, "someone.new@example.com")
     assert t["proposed_action"] is None
     assert "Ask the customer for the email" in PROMPTS[-1]
@@ -86,7 +86,7 @@ def test_unknown_customer_gets_no_refund_proposal(client):
 
 def test_seeded_ticket_is_processed_when_first_opened(client):
     """On serverless there is no background worker: opening a seeded 'new' ticket runs the pipeline."""
-    h = _login(client, "senior@supporttriangle.com", "senior123")
+    h = _login(client, "senior@ticketmate.demo", "senior123")
     seeded = [t for t in client.get("/tickets", headers=h).json() if t["status"] == "new"]
     assert seeded, "seed should leave tickets in 'new'"
     opened = client.get(f"/tickets/{seeded[0]['id']}", headers=h).json()
@@ -101,7 +101,7 @@ def test_an_invented_figure_reaches_the_reviewer(client, monkeypatch):
                                  cited_chunk_ids=["account"], confidence=0.9, suggested_action="resolve")
 
     monkeypatch.setattr(specialist, "_get_llm", lambda: InventsATimeline())
-    h = _login(client, "refund@supporttriangle.com", "refund123")
+    h = _login(client, "refund@ticketmate.demo", "refund123")
     t = _new_ticket(client, h, "fatima@arabtech.ae")
     assert "refund_timelines_c1" in PROMPTS[-1]                       # the rewrite saw the real timelines
     assert (t["unsupported_claims"], t["draft_rewritten"]) == (["2-3 business days"], False)
@@ -109,7 +109,7 @@ def test_an_invented_figure_reaches_the_reviewer(client, monkeypatch):
 
 
 def test_analytics_includes_the_sql_sections(client):
-    h = _login(client, "senior@supporttriangle.com", "senior123")
+    h = _login(client, "senior@ticketmate.demo", "senior123")
     r = client.get("/analytics", params={"window": "all"}, headers=h)
     assert r.status_code == 200, r.text
     body = r.json()

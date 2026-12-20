@@ -75,7 +75,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="SupportTriangle API",
+    title="TicketMate API",
     version="2.0.0",
     lifespan=lifespan,
 )

@@ -1,4 +1,6 @@
-# SupportTriangle
+# TicketMate
+
+*Formerly SupportTriangle. Old links to the repository and the live demo still work.*
 
 An AI-powered customer support triage system. Incoming tickets are automatically classified, routed to a category-specific specialist agent, and a draft response is generated using RAG over a knowledge base and few-shot examples from past approved responses. Human agents review, approve, edit, or reject each draft before it is sent.
 
@@ -57,7 +59,7 @@ Ticket submitted
 ## Project structure
 
 ```
-SupportTriangle/
+TicketMate/
 ├── backend/                   # FastAPI Python backend
 │   ├── main.py                # App entry point, lifespan startup, CORS
 │   ├── config.py              # All constants: LLM model, SLA targets, JWT config
@@ -334,11 +336,11 @@ The Vite dev server proxies `/api/*` to `http://localhost:8000` so no CORS confi
 
 | Email | Password | Role | Category |
 |---|---|---|---|
-| admin@supporttriangle.com | admin123 | admin | — |
-| senior@supporttriangle.com | senior123 | senior | — |
-| billing@supporttriangle.com | billing123 | specialist | billing |
-| technical@supporttriangle.com | technical123 | specialist | technical |
-| refund@supporttriangle.com | refund123 | specialist | refund |
+| admin@ticketmate.demo | admin123 | admin | — |
+| senior@ticketmate.demo | senior123 | senior | — |
+| billing@ticketmate.demo | billing123 | specialist | billing |
+| technical@ticketmate.demo | technical123 | specialist | technical |
+| refund@ticketmate.demo | refund123 | specialist | refund |
 
 ---
 

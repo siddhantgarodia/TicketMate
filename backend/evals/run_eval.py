@@ -1,5 +1,5 @@
 """
-Offline evaluation for SupportTriangle.
+Offline evaluation for TicketMate.
 
     cd backend
     python -m evals.run_eval retrieval              # BM25 knowledge-base retrieval, no API key needed

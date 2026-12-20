@@ -6,11 +6,11 @@ import { LogoMark } from "../ui/Logo";
 import { Button, Callout, IconTile, cx } from "../ui/primitives";
 
 const DEMO_ACCOUNTS = [
-  { email: "senior@supporttriangle.com", password: "senior123", role: "Senior agent", note: "Approves refunds, runs A/B tests, analytics", icon: ShieldCheck, tile: "from-[#4AA8FF] to-[#0A6CFF]" },
-  { email: "refund@supporttriangle.com", password: "refund123", role: "Refund specialist", note: "Refund queue", icon: RotateCcw, tile: "from-[#FFB443] to-[#FF8A00]" },
-  { email: "billing@supporttriangle.com", password: "billing123", role: "Billing specialist", note: "Billing queue", icon: CreditCard, tile: "from-[#5DD3E6] to-[#20A2BA]" },
-  { email: "technical@supporttriangle.com", password: "technical123", role: "Technical specialist", note: "Technical queue", icon: Wrench, tile: "from-[#C97CF0] to-[#A243D4]" },
-  { email: "admin@supporttriangle.com", password: "admin123", role: "Admin", note: "Everything, plus team management", icon: UserCog, tile: "from-[#8E8E93] to-[#636366]" },
+  { email: "senior@ticketmate.demo", password: "senior123", role: "Senior agent", note: "Approves refunds, runs A/B tests, analytics", icon: ShieldCheck, tile: "from-[#4AA8FF] to-[#0A6CFF]" },
+  { email: "refund@ticketmate.demo", password: "refund123", role: "Refund specialist", note: "Refund queue", icon: RotateCcw, tile: "from-[#FFB443] to-[#FF8A00]" },
+  { email: "billing@ticketmate.demo", password: "billing123", role: "Billing specialist", note: "Billing queue", icon: CreditCard, tile: "from-[#5DD3E6] to-[#20A2BA]" },
+  { email: "technical@ticketmate.demo", password: "technical123", role: "Technical specialist", note: "Technical queue", icon: Wrench, tile: "from-[#C97CF0] to-[#A243D4]" },
+  { email: "admin@ticketmate.demo", password: "admin123", role: "Admin", note: "Everything, plus team management", icon: UserCog, tile: "from-[#8E8E93] to-[#636366]" },
 ];
 
 function loginError(err) {
@@ -65,7 +65,7 @@ export default function LoginPage() {
       <div className="w-full max-w-[400px]">
         <div className="flex flex-col items-center text-center animate-fade-up">
           <LogoMark className="h-16 w-16" />
-          <h1 className="mt-5 font-display text-[28px] font-bold tracking-[-0.025em] text-zinc-900">Sign in to SupportTriangle</h1>
+          <h1 className="mt-5 font-display text-[28px] font-bold tracking-[-0.025em] text-zinc-900">Sign in to TicketMate</h1>
           <p className="mt-1.5 max-w-[360px] text-balance text-[15px] leading-snug text-zinc-600">
             The AI drafts every reply with its sources. A person checks it and sends it.
           </p>

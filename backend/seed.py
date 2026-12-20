@@ -26,7 +26,7 @@ BASE_DIR = Path(__file__).resolve().parent
 _SEED_USER_DEFS = [
     {
         "id": "user-admin-001",
-        "email": "admin@supporttriangle.com",
+        "email": "admin@ticketmate.demo",
         "full_name": "Alex Admin",
         "role": "admin",
         "assigned_category": None,
@@ -34,7 +34,7 @@ _SEED_USER_DEFS = [
     },
     {
         "id": "user-senior-001",
-        "email": "senior@supporttriangle.com",
+        "email": "senior@ticketmate.demo",
         "full_name": "Sam Senior",
         "role": "senior",
         "assigned_category": None,
@@ -42,7 +42,7 @@ _SEED_USER_DEFS = [
     },
     {
         "id": "user-billing-001",
-        "email": "billing@supporttriangle.com",
+        "email": "billing@ticketmate.demo",
         "full_name": "Beth Billing",
         "role": "specialist",
         "assigned_category": "billing",
@@ -50,7 +50,7 @@ _SEED_USER_DEFS = [
     },
     {
         "id": "user-technical-001",
-        "email": "technical@supporttriangle.com",
+        "email": "technical@ticketmate.demo",
         "full_name": "Tom Technical",
         "role": "specialist",
         "assigned_category": "technical",
@@ -58,7 +58,7 @@ _SEED_USER_DEFS = [
     },
     {
         "id": "user-refund-001",
-        "email": "refund@supporttriangle.com",
+        "email": "refund@ticketmate.demo",
         "full_name": "Rita Refund",
         "role": "specialist",
         "assigned_category": "refund",
@@ -78,6 +78,8 @@ def seed_users(session):
     for u in _SEED_USER_DEFS:
         existing = session.query(UserModel).filter_by(id=u["id"]).first()
         if existing:
+            # Keep a database made before a rename in step (the demo domain was supporttriangle.com).
+            existing.email, existing.full_name = u["email"], u["full_name"]
             continue
         session.add(UserModel(
             id=u["id"],

@@ -177,7 +177,7 @@ def open_ticket(monkeypatch):
     from schemas.user import User
     monkeypatch.setattr(tickets_router, "run_triage_pipeline", _fake_pipeline)
     CALLS.clear()
-    user = User(id="user-senior-001", email="senior@supporttriangle.com", full_name="Sam Senior", role="senior",
+    user = User(id="user-senior-001", email="senior@ticketmate.demo", full_name="Sam Senior", role="senior",
                 assigned_category=None, created_at=datetime.utcnow())
     made = []
 
@@ -217,3 +217,15 @@ def test_stuck_processing_is_retried(open_ticket):
     assert fresh().status == "processing" and CALLS == []  # someone else is on it right now
     stuck = open_ticket("CLAIM-3", status="processing", processing_started_at=datetime.utcnow() - timedelta(minutes=10))
     assert stuck().status == "draft_ready" and CALLS == ["CLAIM-3"]
+
+
+def test_demo_users_follow_a_rename(db):
+    """A database seeded under the old name gets the current demo emails, so the sign-in buttons keep working."""
+    from db import UserModel
+    s = db()
+    s.get(UserModel, "user-senior-001").email = "senior@supporttriangle.com"
+    s.commit()
+    seed.seed_users(s)
+    assert s.get(UserModel, "user-senior-001").email == "senior@ticketmate.demo"
+    assert s.query(UserModel).count() == 5
+    s.close()

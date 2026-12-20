@@ -1,4 +1,4 @@
-# SupportTriangle: product requirements
+# TicketMate: product requirements
 
 Status: v1 built and deployed (live demo linked in the README). This document describes the product as built and
 the next steps. It is a portfolio project: there are no real customers yet, so every target below is a hypothesis
@@ -18,7 +18,7 @@ technical problems. Three things go wrong:
 
 ## 2. Users
 
-| User | What they need | What they do in SupportTriangle |
+| User | What they need | What they do in TicketMate |
 |---|---|---|
 | **Support specialist** (billing, refund or technical queue) | A good first draft with its sources, so they can check it in seconds | Reviews drafts in their category: approve, edit and send, or reject |
 | **Senior agent / team lead** | Control over money and tone; a view of quality | Approves refunds over $200, edits the persona prompts, runs A/B tests, reads analytics |
