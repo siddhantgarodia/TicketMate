@@ -40,6 +40,10 @@ export const getCitations = (id) => api.get(`/tickets/${id}/citations`).then((r)
 export const getAnalytics = (window) => api.get("/analytics", { params: { window } }).then((r) => r.data);
 export const listPersonas = () => api.get("/personas").then((r) => r.data);
 export const updatePersona = (category, data) => api.put(`/personas/${category}`, data).then((r) => r.data);
+export const listExperiments = () => api.get("/experiments").then((r) => r.data);
+export const startExperiment = (body) => api.post("/experiments", body).then((r) => r.data);
+export const stopExperiment = (id, promoteB) =>
+  api.post(`/experiments/${id}/stop`, { promote_b: promoteB }).then((r) => r.data);
 export const listUsers = () => api.get("/users").then((r) => r.data);
 export const createUser = (body) => api.post("/users", body).then((r) => r.data);
 export const updateUser = (id, params) => api.patch(`/users/${id}`, null, { params }).then((r) => r.data);

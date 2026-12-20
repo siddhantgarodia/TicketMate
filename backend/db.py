@@ -112,6 +112,36 @@ class AccountActionModel(Base):
     decline_reason = Column(Text, nullable=True)
 
 
+class ExperimentModel(Base):
+    """An A/B test of a persona prompt: variant A is the live persona, variant B the prompt under test.
+    The sample size is fixed when the test starts (see experiments.py)."""
+    __tablename__ = "experiments"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    category = Column(String, nullable=False, index=True)
+    name = Column(String, nullable=False)
+    hypothesis = Column(Text, nullable=True)
+    variant_b_prompt = Column(Text, nullable=False)
+    min_detectable_lift = Column(Float, nullable=False)   # absolute lift in the sent-unchanged rate, e.g. 0.10
+    baseline_rate = Column(Float, nullable=False)          # sent-unchanged rate assumed for A when planning
+    planned_n_per_variant = Column(Integer, nullable=False)
+    status = Column(String, default="running")             # "running" | "stopped"
+    outcome = Column(String, nullable=True)                # "promoted_b" | "kept_a" when stopped
+    started_at = Column(DateTime, default=datetime.utcnow)
+    stopped_at = Column(DateTime, nullable=True)
+    created_by_user_id = Column(String, ForeignKey("users.id"), nullable=True)
+
+
+class ExperimentAssignmentModel(Base):
+    """Which variant a ticket's draft was written with. One row per ticket; a re-run keeps the same variant."""
+    __tablename__ = "experiment_assignments"
+
+    ticket_id = Column(String, ForeignKey("tickets.id"), primary_key=True)
+    experiment_id = Column(Integer, ForeignKey("experiments.id"), nullable=False, index=True)
+    variant = Column(String, nullable=False)  # "A" | "B"
+    assigned_at = Column(DateTime, default=datetime.utcnow)
+
+
 engine = create_engine(f"sqlite:///{SQLITE_PATH}", connect_args={"check_same_thread": False})
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 

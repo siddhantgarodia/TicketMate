@@ -59,7 +59,8 @@ SupportTriangle/
 ├── backend/                   # FastAPI Python backend
 │   ├── main.py                # App entry point, lifespan startup, CORS
 │   ├── config.py              # All constants: LLM model, SLA targets, JWT config
-│   ├── db.py                  # SQLAlchemy ORM — 6 tables
+│   ├── db.py                  # SQLAlchemy ORM — 8 tables
+│   ├── experiments.py         # A/B tests of persona prompts: assignment, sample size, z-test
 │   ├── auth.py                # JWT issuance/validation, role guards
 │   ├── seed.py                # Idempotent seed: 5 users, 3 personas, 15 tickets
 │   ├── analytics.py           # TAT, SLA breach, approval rate, agent leaderboard; runs the SQL in sql/
@@ -84,6 +85,7 @@ SupportTriangle/
 │   │   ├── auth_router.py     # POST /auth/login, GET /auth/me
 │   │   ├── tickets_router.py  # Ticket CRUD + approve/edit/reject/requeue
 │   │   ├── personas_router.py # GET/PUT persona prompt templates
+│   │   ├── experiments_router.py # start, read and stop persona A/B tests
 │   │   ├── users_router.py    # Admin user management
 │   │   └── analytics_router.py# GET /analytics?window=today|week|month|all
 │   │
@@ -149,7 +151,7 @@ SupportTriangle/
 
 ## Database schema
 
-Six SQLite tables managed by SQLAlchemy:
+Eight SQLite tables managed by SQLAlchemy:
 
 | Table | Purpose |
 |---|---|
@@ -159,6 +161,8 @@ Six SQLite tables managed by SQLAlchemy:
 | `personas` | Per-category prompt templates, editable at runtime |
 | `audit_log` | Immutable trail of logins, overrides, persona edits and refund decisions |
 | `account_actions` | Refunds and credits the rules proposed, with who approved or declined each and why |
+| `experiments` | A/B tests of persona prompts: variant B, the planned sample size and the outcome |
+| `experiment_assignments` | Which variant each ticket's draft was written with |
 
 ---
 
@@ -198,6 +202,9 @@ Specialists are assigned a single category (`billing`, `technical`, or `refund`)
 | POST | `/users` | admin | Create user |
 | PATCH | `/users/{id}` | admin | Toggle active / change role |
 | GET | `/analytics` | senior+ | KPIs, funnel, SLA by category, repeat-contact cohorts, refunds, time series, leaderboard |
+| GET | `/experiments` | senior+ | A/B tests with per-variant results and the verdict |
+| POST | `/experiments` | senior+ | Start an A/B test of a persona prompt (one per category) |
+| POST | `/experiments/{id}/stop` | senior+ | Stop it; `promote_b` makes variant B the live prompt |
 | GET | `/health` | — | Health check |
 
 ---
@@ -217,6 +224,8 @@ Specialists are assigned a single category (`billing`, `technical`, or `refund`)
 **Figures must come from the sources** — the live demo showed why: asked about an annual-plan refund, the model wrote "typically within 2–3 business days". The real answer (5–7 business days, up to 14 for international cards) was in `refund_timelines.md`, which sat in the billing knowledge base where refund tickets never looked. Three changes: the article moved to the refund knowledge base; when a refund is proposed its timelines are retrieved even if the customer did not ask; and `agents/groundedness.py` checks every amount, duration and percentage in a draft against the text the model was given. A draft that fails gets one rewrite that names the unsupported figures; anything still unsupported is shown to the reviewer as "Check before sending". The check is plain code, so it costs nothing on drafts that pass. It catches invented figures, not real figures applied to the wrong case, and it ignores numbers written as words.
 
 **Policy conflicts go to a person** — the knowledge base disagrees with itself in two places: annual plans 14–30 days after purchase (`refund_policy.md` says no refund, `partial_refunds.md` says prorated), and add-on packs between 10% and 50% used. The rules do not pick a side: they route the ticket to a person and name both articles, so the conflict gets fixed in the policy instead of being hidden by the model.
+
+**A/B tests of persona prompts, planned before they start** — a senior agent can test a new prompt against the live one from the Personas page. Each new ticket in that category is drafted with A or B, chosen by a hash of the test and ticket ids (50/50, unrelated to the ticket's content, and the same if the ticket is re-run). The main metric is the share of reviewed drafts sent unchanged; edit distance is secondary and the rejection rate is a guardrail. When the test starts, `experiments.py` fixes the sample size from the category's last 30 days (or a 50% baseline) and the smallest lift worth detecting, at 80% power and 5% significance: 388 reviewed drafts per variant for 10 points from 50%. Results are shown as they come in, but the verdict (a two-proportion z-test with a 95% confidence interval) is held until both variants reach that size, because checking a p-value daily and stopping at the first significant one inflates false positives. Prompts are checked for their placeholders before they go live, in the persona editor too.
 
 **Persona-as-config** — prompt templates live in the `personas` database table, not in files. Senior users can edit them via the UI and the next LLM call uses the updated template with no restart required.
 

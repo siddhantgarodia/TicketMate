@@ -10,6 +10,7 @@ from schemas.response import DraftResponse, DraftWithCitations, KBCitation
 from rag.retriever import retrieve_kb_context
 from agents.groundedness import find_unsupported
 from db import PersonaModel, get_session
+from experiments import prompt_for
 
 logger = logging.getLogger(__name__)
 
@@ -51,13 +52,16 @@ def _get_llm():
     )
 
 
-def _load_persona_prompt(category: str) -> str:
+def _load_persona_prompt(category: str, ticket_id: str | None = None) -> str:
+    """The live persona, or variant B when this ticket falls in B of a running A/B test (experiments.py)."""
     session = get_session()
     try:
         persona = session.query(PersonaModel).filter_by(category=category).first()
         if not persona:
             raise RuntimeError(f"No persona found for '{category}' — did seed run?")
-        return persona.prompt_template
+        if ticket_id is None:
+            return persona.prompt_template
+        return prompt_for(session, category, ticket_id, persona.prompt_template)
     finally:
         session.close()
 
@@ -105,7 +109,7 @@ def draft_specialist_response(
         chunks += [{**c, "namespace": namespace} for c in retrieve_kb_context(query=query, namespace=namespace, top_k=2)
                    if c["chunk_id"] not in seen]
 
-    persona_template = _load_persona_prompt(category)
+    persona_template = _load_persona_prompt(category, ticket.id)
     kb_context = _format_kb_context(chunks)
     if account_facts:
         kb_context = f"{account_facts}\n\n{kb_context}"

@@ -60,7 +60,7 @@ class ScriptedLLM:
 def _draft(monkeypatch, llm):
     monkeypatch.setattr(specialist, "_get_llm", lambda: llm)
     monkeypatch.setattr(specialist, "_load_persona_prompt",
-                        lambda category: "{kb_context}\n{few_shot_block}\n{customer_name}\n{subject}\n{message}")
+                        lambda category, ticket_id=None: "{kb_context}\n{few_shot_block}\n{customer_name}\n{subject}\n{message}")
     acc = lookup_account("fatima@arabtech.ae")
     check = check_refund(acc)
     ticket = Ticket(id="T-1", customer_name="Fatima Al-Rashid", customer_email="fatima@arabtech.ae",

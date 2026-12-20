@@ -28,6 +28,7 @@ from routers.tickets_router import router as tickets_router, _process_ticket_bac
 from routers.personas_router import router as personas_router
 from routers.users_router import router as users_router
 from routers.analytics_router import router as analytics_router
+from routers.experiments_router import router as experiments_router
 
 # Setup logging
 setup_logging()
@@ -168,6 +169,7 @@ app.include_router(tickets_router)
 app.include_router(personas_router)
 app.include_router(users_router)
 app.include_router(analytics_router)
+app.include_router(experiments_router)
 
 
 @app.get("/health")

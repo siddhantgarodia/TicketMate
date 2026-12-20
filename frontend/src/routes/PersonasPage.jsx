@@ -1,9 +1,11 @@
 import { useState, useEffect } from "react";
-import { listPersonas, updatePersona } from "../api";
+import { listPersonas, updatePersona, listExperiments } from "../api";
 import { parseServerDate } from "../time.js";
+import ExperimentPanel from "../components/ExperimentPanel";
 
 export default function PersonasPage() {
   const [personas, setPersonas] = useState([]);
+  const [experiments, setExperiments] = useState([]);
   const [editing, setEditing] = useState(null);
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(true);
@@ -11,11 +13,17 @@ export default function PersonasPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  function reload() {
+    return Promise.all([listPersonas(), listExperiments()])
+      .then(([p, e]) => {
+        setPersonas(p);
+        setExperiments(e);
+      })
+      .catch(() => setError("Failed to load personas"));
+  }
+
   useEffect(() => {
-    listPersonas()
-      .then(setPersonas)
-      .catch(() => setError("Failed to load personas"))
-      .finally(() => setLoading(false));
+    reload().finally(() => setLoading(false));
   }, []);
 
   function startEdit(p) {
@@ -114,6 +122,13 @@ export default function PersonasPage() {
               <pre className="text-xs text-slate-600 whitespace-pre-wrap font-mono bg-slate-50 rounded-lg p-3 max-h-40 overflow-y-auto">
                 {p.prompt_template}
               </pre>
+            )}
+            {editing !== p.category && (
+              <ExperimentPanel
+                persona={p}
+                experiments={experiments.filter((e) => e.category === p.category)}
+                onChange={reload}
+              />
             )}
           </div>
         ))}
