@@ -43,7 +43,7 @@ def get_few_shot_examples(
     corpus = [_tokenize(r.ticket_message) for r in records]
     bm25 = BM25Okapi(corpus)
     scores = bm25.get_scores(_tokenize(ticket_message))
-    ranked = sorted(zip(scores, records), reverse=True)[:top_k]
+    ranked = sorted(zip(scores, records), key=lambda x: x[0], reverse=True)[:top_k]
     return [
         {
             "ticket_message": r.ticket_message,

@@ -15,7 +15,7 @@ def retrieve_kb_context(
 
     tokens = _tokenize(query)
     scores = data["bm25"].get_scores(tokens)
-    ranked = sorted(zip(scores, data["chunks"]), reverse=True)[:top_k]
+    ranked = sorted(zip(scores, data["chunks"]), key=lambda x: x[0], reverse=True)[:top_k]
     return [
         {
             "chunk_id": c["chunk_id"],
