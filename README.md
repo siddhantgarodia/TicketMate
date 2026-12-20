@@ -4,6 +4,8 @@ An AI-powered customer support triage system. Incoming tickets are automatically
 
 For billing and refund tickets the pipeline also looks the customer up in a (mock) billing system and runs the refund policy as code. The LLM writes the reply; the refund amount comes from rules that cite the policy article they apply; and no money moves until a person approves it. Classification and retrieval are measured on a labelled test set, and the numbers are in [Evaluation](#evaluation).
 
+The product side (users, problem, requirements with acceptance criteria, metrics, risks, the first A/B test plan and the roadmap) is in [docs/PRD.md](docs/PRD.md).
+
 ---
 
 ## How it works
