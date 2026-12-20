@@ -117,9 +117,9 @@ export default function TicketsPage() {
   });
 
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="flex h-full gap-2.5 overflow-hidden">
       {/* Queue */}
-      <section className="flex w-[340px] shrink-0 flex-col border-r border-zinc-200/80 bg-white">
+      <section className="glass flex w-[340px] shrink-0 flex-col overflow-hidden rounded-[22px]">
         <TicketQueue
           tickets={visible}
           total={tickets.length}
@@ -137,24 +137,24 @@ export default function TicketsPage() {
       </section>
 
       {/* Conversation */}
-      <section className="hidden w-[380px] shrink-0 flex-col border-r border-zinc-200/80 bg-white wide:flex">
+      <section className="glass hidden w-[360px] shrink-0 flex-col overflow-hidden rounded-[22px] wide:flex">
         {selectedId ? (
           <TicketDetail ticket={selectedTicket} loading={detailLoading && selectedTicket?.id !== selectedId} />
         ) : (
-          <EmptyState icon={MousePointerClick} title="Pick a ticket" className="h-full">
-            Choose a conversation from the queue, or press <Kbd>J</Kbd> to open the first one.
+          <EmptyState icon={MousePointerClick} title="No conversation selected" className="h-full">
+            Choose one from the list, or press <Kbd>J</Kbd> to open the first.
           </EmptyState>
         )}
       </section>
 
       {/* Review */}
-      <section className="flex min-w-0 flex-1 flex-col bg-canvas">
+      <section className="glass relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-[22px]">
         {selectedTicket ? (
           <DraftReviewPanel key={selectedTicket.id} ticket={selectedTicket} onAction={handleAction} onNext={handleNext} />
         ) : (
-          <EmptyState icon={Inbox} title="Nothing open yet" className="h-full">
-            The AI draft, its sources and any proposed refund appear here. Move with <Kbd>J</Kbd> <Kbd>K</Kbd>, search with <Kbd>/</Kbd>,
-            new ticket with <Kbd>N</Kbd>.
+          <EmptyState icon={Inbox} title="No ticket selected" className="h-full">
+            The AI draft, its sources and any refund show up here. Move with <Kbd>J</Kbd> <Kbd>K</Kbd>, search with <Kbd>/</Kbd>,
+            write a new ticket with <Kbd>N</Kbd>.
           </EmptyState>
         )}
       </section>

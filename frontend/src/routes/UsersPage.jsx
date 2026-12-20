@@ -51,29 +51,28 @@ export default function UsersPage() {
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader
-        eyebrow="Administration"
         title="Team"
         description={loading ? "People who can sign in to the workspace." : `${users.length} people · ${active} active`}
-        actions={<Button variant="dark" icon={UserPlus} onClick={() => setShowModal(true)}>Add teammate</Button>}
+        actions={<Button variant="primary" icon={UserPlus} onClick={() => setShowModal(true)}>Add teammate</Button>}
       />
 
       {error && <Callout tone="danger" icon={AlertCircle} className="mb-4">{error}</Callout>}
 
       <div className="card overflow-hidden animate-fade-up">
-        <div className="flex items-center gap-3 border-b border-zinc-100 px-4 py-3">
+        <div className="flex items-center gap-3 border-b hairline px-4 py-3">
           <div className="relative w-72 max-w-full">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search people" className="field h-8 pl-8 pr-8 text-[13px]" />
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" strokeWidth={2.2} />
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search people" className="search-field h-8 pl-8 pr-8" />
             {query && (
-              <button onClick={() => setQuery("")} aria-label="Clear search" className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-zinc-400 hover:text-zinc-700">
-                <X className="h-3.5 w-3.5" />
+              <button onClick={() => setQuery("")} aria-label="Clear search" className="absolute right-2 top-1/2 inline-flex h-4 w-4 -translate-y-1/2 items-center justify-center rounded-full bg-zinc-400 text-white hover:bg-zinc-500">
+                <X className="h-2.5 w-2.5" strokeWidth={3} />
               </button>
             )}
           </div>
         </div>
 
         {loading ? (
-          <div className="divide-y divide-zinc-100">
+          <div className="divide-y divide-black/[0.06]">
             {[0, 1, 2, 3, 4].map((i) => (
               <div key={i} className="flex items-center gap-3 px-4 py-3.5">
                 <Skeleton className="h-9 w-9 rounded-full" />
@@ -90,7 +89,7 @@ export default function UsersPage() {
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-zinc-100 bg-zinc-50/50 text-2xs text-zinc-500">
+                <tr className="border-b hairline text-[12px] text-zinc-500">
                   <th className="px-4 py-2.5 text-left font-medium">Name</th>
                   <th className="px-4 py-2.5 text-left font-medium">Role</th>
                   <th className="px-4 py-2.5 text-left font-medium">Queue</th>
@@ -107,33 +106,33 @@ export default function UsersPage() {
                     <tr
                       key={u.id}
                       style={{ animationDelay: `${i * 30}ms` }}
-                      className={cx("border-b border-zinc-50 transition-colors last:border-0 hover:bg-zinc-50/70 animate-fade-up", !u.is_active && "opacity-60")}
+                      className={cx("border-b border-black/[0.05] transition-colors last:border-0 hover:bg-black/[0.02] animate-fade-up", !u.is_active && "opacity-60")}
                     >
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           <Avatar name={u.full_name} />
                           <div className="min-w-0">
-                            <p className="truncate text-[13px] font-medium text-zinc-900">
+                            <p className="truncate text-[14px] font-medium text-zinc-900">
                               {u.full_name}
-                              {isMe && <span className="ml-1.5 rounded bg-zinc-100 px-1 py-px text-[10px] font-medium text-zinc-500">You</span>}
+                              {isMe && <span className="ml-1.5 rounded-full bg-black/[0.06] px-1.5 py-px text-[11px] font-medium text-zinc-500">You</span>}
                             </p>
-                            <p className="truncate text-2xs text-zinc-500">{u.email}</p>
+                            <p className="truncate text-[12px] text-zinc-500">{u.email}</p>
                           </div>
                         </div>
                       </td>
                       <td className="px-4 py-3">
-                        <span className={cx("rounded px-1.5 py-0.5 text-[10px] font-semibold ring-1 ring-inset", role.chip)}>{role.label}</span>
+                        <span className={cx("rounded-full px-2 py-0.5 text-[11px] font-medium", role.chip)}>{role.label}</span>
                       </td>
                       <td className="px-4 py-3">
                         {cat ? (
-                          <span className="inline-flex items-center gap-1.5 text-xs text-zinc-700">
-                            <span className={cx("h-1.5 w-1.5 rounded-full", cat.dot)} />{cat.label}
+                          <span className="inline-flex items-center gap-1.5 text-[13px] text-zinc-700">
+                            <cat.icon className={cx("h-3.5 w-3.5", cat.tint.icon)} strokeWidth={2.2} />{cat.label}
                           </span>
                         ) : (
-                          <span className="text-xs text-zinc-400">All queues</span>
+                          <span className="text-[13px] text-zinc-400">All queues</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-xs text-zinc-500" title={u.last_login_at ? parseServerDate(u.last_login_at).toLocaleString() : undefined}>
+                      <td className="px-4 py-3 text-[13px] text-zinc-500" title={u.last_login_at ? parseServerDate(u.last_login_at).toLocaleString() : undefined}>
                         {u.last_login_at ? ago(u.last_login_at) : "Never"}
                       </td>
                       <td className="px-4 py-3">
@@ -195,14 +194,13 @@ function NewUserModal({ onClose, onCreated }) {
   return (
     <Modal
       onClose={onClose}
-      icon={UserPlus}
       title="Add a teammate"
       description="They sign in with this email and password."
       width="max-w-md"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="dark" type="submit" form="new-user" loading={loading} disabled={loading}>Add teammate</Button>
+          <Button variant="primary" type="submit" form="new-user" loading={loading} disabled={loading}>Add teammate</Button>
         </>
       }
     >
@@ -217,18 +215,18 @@ function NewUserModal({ onClose, onCreated }) {
           <input type="password" required minLength={6} value={form.password} onChange={set("password")} className="field" autoComplete="new-password" />
         </Field>
         <div>
-          <span className="mb-1.5 block text-xs font-medium text-zinc-700">Role</span>
-          <div className="grid grid-cols-3 gap-2">
+          <span className="mb-1.5 block text-[13px] font-medium text-zinc-600">Role</span>
+          <div className="grid grid-cols-3 gap-2" role="group" aria-label="Role">
             {ROLE_OPTIONS.map((r) => (
               <button
                 key={r.value} type="button" onClick={() => setForm((f) => ({ ...f, role: r.value }))} aria-pressed={form.role === r.value}
                 className={cx(
-                  "rounded-lg px-2.5 py-2 text-left ring-1 ring-inset transition-all duration-150",
-                  form.role === r.value ? "bg-brand-50/70 ring-2 ring-brand-500" : "bg-white ring-zinc-200 hover:ring-zinc-300",
+                  "rounded-[12px] px-3 py-2.5 text-left transition-all duration-150",
+                  form.role === r.value ? "bg-ios-blue/[0.08] shadow-[0_0_0_2px_#007AFF]" : "bg-white/75 shadow-[0_0_0_0.5px_rgb(0_0_0/0.12)] hover:bg-white",
                 )}
               >
-                <p className="text-xs font-semibold text-zinc-900">{r.label}</p>
-                <p className="mt-0.5 text-[10.5px] leading-snug text-zinc-500">{r.note}</p>
+                <p className="text-[13px] font-semibold text-zinc-900">{r.label}</p>
+                <p className="mt-0.5 text-[11px] leading-snug text-zinc-500">{r.note}</p>
               </button>
             ))}
           </div>

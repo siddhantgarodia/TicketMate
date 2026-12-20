@@ -13,11 +13,13 @@ export default function AppLayout() {
   }, [pathname]);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-canvas">
+    <div className="relative flex h-screen gap-2.5 overflow-hidden p-2.5">
+      {/* The desktop the glass panels float on */}
+      <div className="wallpaper pointer-events-none fixed inset-0 -z-10" aria-hidden />
       <Sidebar />
-      <main ref={main} className="relative min-w-0 flex-1 overflow-y-auto">
+      <main ref={main} className={fullBleed ? "relative min-w-0 flex-1 overflow-hidden" : "relative min-w-0 flex-1 overflow-y-auto rounded-[22px]"}>
         {/* Keyed on the route so each page eases in */}
-        <div key={pathname} className={fullBleed ? "h-full animate-fade-in" : "mx-auto max-w-6xl px-6 py-8 lg:px-10 animate-fade-in"}>
+        <div key={pathname} className={fullBleed ? "h-full animate-fade-in" : "mx-auto max-w-6xl px-4 pb-12 pt-8 lg:px-8 animate-fade-in"}>
           <Outlet />
         </div>
       </main>

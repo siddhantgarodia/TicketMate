@@ -5,7 +5,7 @@ import { parseServerDate } from "../time.js";
 import ExperimentPanel from "../components/ExperimentPanel";
 import PromptEditor, { checkPrompt } from "../components/PromptEditor";
 import { ago } from "../components/TicketQueue";
-import { Badge, Button, Callout, LiveDot, PageHeader, Skeleton, cx } from "../ui/primitives";
+import { Badge, Button, Callout, IconTile, LiveDot, PageHeader, Skeleton, cx } from "../ui/primitives";
 import { useToast, errorText } from "../ui/toast";
 import { CATEGORY } from "../ui/tokens";
 
@@ -22,20 +22,18 @@ function PersonaCard({ persona: p, experiments, editing, draft, setDraft, saving
     <div className="card overflow-hidden animate-fade-up" style={{ animationDelay: `${index * 60}ms` }}>
       <div className="flex items-start justify-between gap-4 p-5">
         <div className="flex items-center gap-3">
-          <span className={cx("inline-flex h-10 w-10 items-center justify-center rounded-xl", cat.soft, cat.text)}>
-            <Icon className="h-5 w-5" strokeWidth={2} />
-          </span>
+          <IconTile icon={Icon} gradient={cat.tile} size="lg" />
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-[15px] font-semibold text-zinc-900">{cat.label} specialist</h2>
-              <Badge className="bg-zinc-100 text-zinc-600 ring-zinc-500/15">v{p.version}</Badge>
+              <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-zinc-900">{cat.label} specialist</h2>
+              <Badge className="bg-black/[0.06] text-zinc-600">v{p.version}</Badge>
               {running && (
-                <Badge className="bg-brand-50 text-brand-700 ring-brand-600/15">
+                <Badge className="bg-ios-blue/[0.12] text-ink-blue">
                   <LiveDot /> A/B test running
                 </Badge>
               )}
             </div>
-            <p className="mt-0.5 text-xs text-zinc-500" title={parseServerDate(p.updated_at).toLocaleString()}>
+            <p className="mt-0.5 text-[13px] text-zinc-500" title={parseServerDate(p.updated_at).toLocaleString()}>
               Updated {ago(p.updated_at)}
             </p>
           </div>
@@ -56,23 +54,23 @@ function PersonaCard({ persona: p, experiments, editing, draft, setDraft, saving
         {editing ? (
           <div className="animate-fade-in">
             <PromptEditor value={draft} onChange={setDraft} autoFocus />
-            <p className="mt-2 text-2xs text-zinc-500">Saving makes this the live prompt for every new {cat.label.toLowerCase()} ticket. The old version stays in the audit log.</p>
+            <p className="mt-2 px-1 text-[12px] text-zinc-500">Saving makes this the live prompt for every new {cat.label.toLowerCase()} ticket. The old version stays in the audit log.</p>
           </div>
         ) : (
           <div className="relative">
             <pre
               className={cx(
-                "whitespace-pre-wrap rounded-xl bg-zinc-50 p-4 font-mono text-xs leading-relaxed text-zinc-600 ring-1 ring-inset ring-zinc-200/70 transition-[max-height] duration-500 ease-out-expo",
+                "inset-surface whitespace-pre-wrap rounded-[14px] p-4 font-mono text-[12px] leading-relaxed text-zinc-600 transition-[max-height] duration-500 ease-out-expo",
                 expanded ? "max-h-[2000px]" : "max-h-36 overflow-hidden fade-mask-b",
               )}
             >
               {p.prompt_template.split(/(\{[a-z_]+\})/g).map((part, i) =>
-                /^\{[a-z_]+\}$/.test(part) ? <span key={i} className="rounded bg-brand-50 px-0.5 text-brand-700">{part}</span> : part,
+                /^\{[a-z_]+\}$/.test(part) ? <span key={i} className="rounded bg-ios-blue/10 px-0.5 text-ink-blue">{part}</span> : part,
               )}
             </pre>
             <button
               onClick={() => setExpanded((v) => !v)}
-              className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-zinc-500 transition-colors hover:text-zinc-900"
+              className="mt-2 inline-flex items-center gap-1 px-1 text-[13px] font-medium text-ios-blue transition-colors hover:text-brand-700"
             >
               {expanded ? "Show less" : "Show the full prompt"}
               <ChevronDown className={cx("h-3.5 w-3.5 transition-transform duration-300", expanded && "rotate-180")} />
@@ -82,7 +80,7 @@ function PersonaCard({ persona: p, experiments, editing, draft, setDraft, saving
       </div>
 
       {!editing && (
-        <div className="border-t border-zinc-100 bg-zinc-50/40 px-5 py-4">
+        <div className="border-t hairline px-5 py-4">
           <ExperimentPanel persona={p} experiments={experiments} onChange={onReload} />
         </div>
       )}
@@ -141,11 +139,10 @@ export default function PersonasPage() {
   return (
     <div className="mx-auto max-w-4xl">
       <PageHeader
-        eyebrow="Configuration"
         title="Personas"
         description="The prompt each specialist agent drafts with. Edit one directly, or A/B test a variant against it on live tickets."
         actions={
-          <span className="hidden items-center gap-1.5 text-xs text-zinc-500 sm:inline-flex">
+          <span className="hidden items-center gap-1.5 text-[13px] text-zinc-500 sm:inline-flex">
             <FlaskConical className="h-3.5 w-3.5" /> {runningLabel(experiments.filter((e) => e.status === "running").length)}
           </span>
         }
@@ -154,7 +151,7 @@ export default function PersonasPage() {
       {error && <Callout tone="danger" icon={AlertCircle} className="mb-4">{error}</Callout>}
 
       {loading ? (
-        <div className="space-y-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-64 rounded-xl" />)}</div>
+        <div className="space-y-4">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-64 rounded-[22px]" />)}</div>
       ) : (
         <div className="space-y-5">
           {personas.map((p, i) => (

@@ -1,6 +1,6 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { LayoutGrid } from "lucide-react";
-import { CHART, ChartCard, ChartTooltip, DataTable, Legend } from "../ui/chart";
+import { CHART, ChartCard, ChartTooltip, DataTable, Legend, TINT } from "../ui/chart";
 import { EmptyState } from "../ui/primitives";
 import { CATEGORY } from "../ui/tokens";
 
@@ -15,7 +15,7 @@ export default function CategoryBarChart({ data }) {
         <CartesianGrid vertical={false} stroke={CHART.grid} />
         <XAxis dataKey="name" tick={CHART.tick} tickLine={false} axisLine={{ stroke: CHART.axis }} tickMargin={8} />
         <YAxis tick={CHART.tick} tickLine={false} axisLine={false} allowDecimals={false} width={44} />
-        <Tooltip cursor={{ fill: "rgb(244 244 245 / 0.7)", radius: 6 }} content={<ChartTooltip />} animationDuration={150} />
+        <Tooltip cursor={{ fill: "rgba(0, 0, 0, 0.04)", radius: 8 }} content={<ChartTooltip />} animationDuration={150} />
         <Bar dataKey="tickets" name="tickets" fill={CHART.accent} radius={[4, 4, 0, 0]} maxBarSize={24} animationDuration={800} />
         <Bar dataKey="breaches" name="SLA breaches" fill={CHART.critical} radius={[4, 4, 0, 0]} maxBarSize={24} animationDuration={800} animationBegin={120} />
       </BarChart>
@@ -29,6 +29,7 @@ export default function CategoryBarChart({ data }) {
       title="By category"
       description="Tickets and SLA breaches per category"
       icon={LayoutGrid}
+      tint={TINT.purple}
       legend={rows.length > 0 && <Legend items={[{ label: "Tickets", color: CHART.accent }, { label: "SLA breaches", color: CHART.critical }]} />}
       chart={chart}
       table={<DataTable head={["Category", "Tickets", "SLA breaches"]} rows={rows.map((r) => [r.name, r.tickets, r.breaches])} />}

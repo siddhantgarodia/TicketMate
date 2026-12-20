@@ -2,6 +2,7 @@
 import { Bot, Clock, Filter, Loader2, PenLine, ShieldAlert } from "lucide-react";
 import { CHART } from "../ui/chart";
 import { AnimatedNumber, CardHeader, ProgressBar } from "../ui/primitives";
+import { TINT } from "../ui/chart";
 
 const pct = (n, d) => (d ? Math.round((100 * n) / d) : 0);
 
@@ -22,19 +23,19 @@ export default function FunnelCard({ funnel }) {
 
   return (
     <div className="card flex flex-col p-5 animate-fade-up">
-      <CardHeader title="Ticket funnel" description="From a new ticket to a reply sent without edits" icon={Filter} />
+      <CardHeader title="Ticket funnel" description="From a new ticket to a reply sent without edits" icon={Filter} tint={TINT.indigo} />
 
       <div className="mt-4 flex items-baseline gap-2">
-        <p className="text-2xl font-semibold tracking-[-0.02em] text-zinc-900">
+        <p className="font-display text-[28px] font-bold leading-none tracking-[-0.03em] text-zinc-900">
           <AnimatedNumber value={funnel.automation_rate} decimals={1} suffix="%" />
         </p>
-        <p className="text-xs text-zinc-500">automation rate · sent unchanged ÷ created</p>
+        <p className="text-[12px] text-zinc-500">automation rate · sent unchanged ÷ created</p>
       </div>
 
       <div className="mt-5 space-y-3.5">
         {steps.map((s, i) => (
           <div key={s.label}>
-            <div className="mb-1.5 flex items-baseline justify-between text-xs">
+            <div className="mb-1.5 flex items-baseline justify-between text-[13px]">
               <span className="text-zinc-600">{s.label}</span>
               <span className="tabular text-zinc-500">
                 <span className="font-semibold text-zinc-900">{s.value}</span> · {pct(s.value, funnel.created)}%
@@ -46,9 +47,9 @@ export default function FunnelCard({ funnel }) {
         ))}
       </div>
 
-      <ul className="mt-5 grid grid-cols-1 gap-x-4 gap-y-1.5 border-t border-zinc-100 pt-4 sm:grid-cols-2">
+      <ul className="mt-5 grid grid-cols-1 gap-x-4 gap-y-1.5 border-t hairline pt-4 sm:grid-cols-2">
         {notes.map(({ icon: Icon, text }) => (
-          <li key={text} className="flex items-start gap-1.5 text-2xs leading-relaxed text-zinc-500">
+          <li key={text} className="flex items-start gap-1.5 text-[12px] leading-relaxed text-zinc-500">
             <Icon className="mt-0.5 h-3 w-3 shrink-0 text-zinc-400" />
             {text}
           </li>

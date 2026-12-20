@@ -3,47 +3,54 @@ import { AnimatedNumber, cx } from "../ui/primitives";
 
 // Status always comes as icon + words, never colour alone; the value stays in the text ink.
 const STATUS = {
-  good: { icon: CheckCircle2, className: "text-emerald-600" },
-  warn: { icon: AlertTriangle, className: "text-amber-500" },
-  bad: { icon: XCircle, className: "text-rose-600" },
+  good: { icon: CheckCircle2, className: "text-ios-green" },
+  warn: { icon: AlertTriangle, className: "text-ios-orange" },
+  bad: { icon: XCircle, className: "text-ios-red" },
 };
 
 function Sparkline({ values }) {
   if (!values || values.length < 2) return null;
-  const w = 88, h = 28, max = Math.max(...values, 1);
+  const w = 88, h = 30, max = Math.max(...values, 1);
   const pts = values.map((v, i) => [(i / (values.length - 1)) * w, h - 2 - (v / max) * (h - 4)]);
   const d = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
   const [lx, ly] = pts[pts.length - 1];
   return (
     <svg width={w} height={h} className="overflow-visible" aria-hidden>
-      <path d={`${d} L${w},${h} L0,${h} Z`} fill="#6366f1" opacity="0.08" />
-      <path d={d} fill="none" stroke="#a5b4fc" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={lx} cy={ly} r="3" fill="#6366f1" stroke="#fff" strokeWidth="1.5" />
+      <defs>
+        <linearGradient id="kpi-spark" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#007AFF" stopOpacity="0.22" />
+          <stop offset="1" stopColor="#007AFF" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={`${d} L${w},${h} L0,${h} Z`} fill="url(#kpi-spark)" />
+      <path d={d} fill="none" stroke="#007AFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={lx} cy={ly} r="3.5" fill="#007AFF" stroke="#fff" strokeWidth="2" />
     </svg>
   );
 }
 
-export default function KPICard({ label, value, decimals = 0, prefix = "", suffix = "", sub, icon: Icon, status, spark, index = 0 }) {
+// A tile in the manner of the Health app: a tinted symbol and title, then one large number with its unit.
+export default function KPICard({ label, value, decimals = 0, prefix = "", unit = "", sub, icon: Icon, tint = "text-ios-blue", status, spark, index = 0 }) {
   const st = status && STATUS[status.tone];
   return (
-    <div
-      className="card group relative overflow-hidden p-4 transition-all duration-200 hover:-translate-y-px hover:shadow-raised animate-fade-up"
-      style={{ animationDelay: `${index * 45}ms` }}
-    >
-      <div className="flex items-center justify-between">
-        <p className="text-xs font-medium text-zinc-500">{label}</p>
-        {Icon && <Icon className="h-4 w-4 text-zinc-300 transition-colors group-hover:text-zinc-400" />}
+    <div className="card relative overflow-hidden p-4 animate-fade-up" style={{ animationDelay: `${index * 45}ms` }}>
+      <div className="flex items-center gap-1.5">
+        {Icon && <Icon className={cx("h-4 w-4", tint)} strokeWidth={2.3} />}
+        <p className="text-[13px] font-semibold text-zinc-700">{label}</p>
       </div>
-      <div className="mt-2 flex items-end justify-between gap-2">
-        <p className="text-[26px] font-semibold leading-none tracking-[-0.025em] text-zinc-900">
-          <AnimatedNumber value={value} decimals={decimals} prefix={prefix} suffix={suffix} />
+      <div className="mt-3 flex items-end justify-between gap-2">
+        <p className="font-display leading-none text-zinc-900">
+          <span className="text-[30px] font-bold tracking-[-0.03em]">
+            <AnimatedNumber value={value} decimals={decimals} prefix={prefix} />
+          </span>
+          {unit && <span className="ml-0.5 text-[17px] font-semibold text-zinc-400">{unit}</span>}
         </p>
         <Sparkline values={spark} />
       </div>
-      <div className="mt-3 flex min-h-[16px] items-center gap-1.5 text-2xs text-zinc-500">
+      <div className="mt-3 flex min-h-[16px] items-center gap-1.5 text-[12px] text-zinc-500">
         {st && (
           <span className="inline-flex items-center gap-1 font-medium text-zinc-700">
-            <st.icon className={cx("h-3.5 w-3.5", st.className)} />
+            <st.icon className={cx("h-3.5 w-3.5", st.className)} strokeWidth={2.3} />
             {status.label}
           </span>
         )}

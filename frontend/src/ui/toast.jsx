@@ -1,14 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { CheckCircle2, Info, X, XCircle } from "lucide-react";
+import { Check, Info, X } from "lucide-react";
 import { cx } from "./primitives";
 
 const ToastContext = createContext(() => {});
 const DURATION = 4200;
 
+// Notification banners, as macOS shows them: glass, top right, a filled symbol on the left.
 const TONES = {
-  success: { icon: CheckCircle2, iconClass: "text-emerald-500", bar: "bg-emerald-500" },
-  error: { icon: XCircle, iconClass: "text-rose-500", bar: "bg-rose-500" },
-  info: { icon: Info, iconClass: "text-brand-500", bar: "bg-brand-500" },
+  success: { icon: Check, circle: "bg-ios-green" },
+  error: { icon: X, circle: "bg-ios-red" },
+  info: { icon: Info, circle: "bg-ios-blue" },
 };
 
 function ToastItem({ toast, onClose }) {
@@ -21,9 +22,10 @@ function ToastItem({ toast, onClose }) {
 
   const close = useCallback(() => {
     setLeaving(true);
-    setTimeout(() => onClose(toast.id), 180);
+    setTimeout(() => onClose(toast.id), 200);
   }, [onClose, toast.id]);
 
+  // The banner stays while the pointer is on it.
   useEffect(() => {
     if (paused) return;
     started.current = Date.now();
@@ -40,27 +42,27 @@ function ToastItem({ toast, onClose }) {
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       className={cx(
-        "pointer-events-auto relative w-[360px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl bg-white shadow-overlay ring-1 ring-zinc-900/5",
+        "glass-strong group pointer-events-auto relative w-[344px] max-w-[calc(100vw-2rem)] rounded-[18px]",
         "transition-all duration-200 ease-out",
-        leaving ? "translate-x-4 opacity-0" : "animate-slide-in-right",
+        leaving ? "translate-x-6 opacity-0" : "animate-slide-in-right",
       )}
     >
-      <div className="flex items-start gap-3 px-4 py-3.5">
-        <Icon className={cx("mt-0.5 h-[18px] w-[18px] shrink-0", tone.iconClass)} strokeWidth={2} />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-zinc-900">{toast.title}</p>
-          {toast.description && <p className="mt-0.5 text-xs leading-relaxed text-zinc-500">{toast.description}</p>}
+      <div className="flex items-start gap-3 px-3.5 py-3">
+        <span className={cx("mt-px inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white", tone.circle)}>
+          <Icon className="h-4 w-4" strokeWidth={2.8} />
+        </span>
+        <div className="min-w-0 flex-1 pt-[3px]">
+          <p className="text-[14px] font-semibold leading-tight text-zinc-900">{toast.title}</p>
+          {toast.description && <p className="mt-0.5 text-[13px] leading-snug text-zinc-600">{toast.description}</p>}
         </div>
-        <button onClick={close} aria-label="Dismiss" className="-mr-1 rounded-md p-1 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700">
-          <X className="h-3.5 w-3.5" />
-        </button>
       </div>
-      <div className="absolute inset-x-0 bottom-0 h-0.5 bg-zinc-100">
-        <div
-          className={cx("h-full origin-left", tone.bar)}
-          style={{ animation: `toast-timer ${DURATION}ms linear forwards`, animationPlayState: paused ? "paused" : "running" }}
-        />
-      </div>
+      <button
+        onClick={close}
+        aria-label="Dismiss"
+        className="absolute -left-2 -top-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-white/90 text-zinc-500 opacity-0 shadow-pill transition-opacity hover:text-zinc-900 group-hover:opacity-100 focus-visible:opacity-100"
+      >
+        <X className="h-3 w-3" strokeWidth={2.6} />
+      </button>
     </div>
   );
 }
@@ -75,7 +77,7 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed bottom-5 right-5 z-[100] flex flex-col items-end gap-2" aria-live="polite">
+      <div className="pointer-events-none fixed right-4 top-4 z-[100] flex flex-col items-end gap-2" aria-live="polite">
         {toasts.map((t) => <ToastItem key={t.id} toast={t} onClose={remove} />)}
       </div>
     </ToastContext.Provider>

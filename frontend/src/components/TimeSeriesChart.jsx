@@ -3,7 +3,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { format } from "date-fns";
 import { Activity } from "lucide-react";
 import { parseServerDate } from "../time.js";
-import { CHART, ChartCard, ChartTooltip, DataTable } from "../ui/chart";
+import { CHART, ChartCard, ChartTooltip, DataTable, TINT } from "../ui/chart";
 import { EmptyState } from "../ui/primitives";
 
 const HOUR = 3600e3;
@@ -49,7 +49,7 @@ export default function TimeSeriesChart({ data }) {
       <AreaChart data={points} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
         <defs>
           <linearGradient id="vol-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={CHART.accent} stopOpacity={0.16} />
+            <stop offset="0%" stopColor={CHART.accent} stopOpacity={0.22} />
             <stop offset="100%" stopColor={CHART.accent} stopOpacity={0.01} />
           </linearGradient>
         </defs>
@@ -60,7 +60,7 @@ export default function TimeSeriesChart({ data }) {
         />
         <YAxis tick={CHART.tick} tickLine={false} axisLine={false} allowDecimals={false} width={44} />
         <Tooltip
-          cursor={{ stroke: "#a1a1aa", strokeWidth: 1 }}
+          cursor={{ stroke: "#C7C7CC", strokeWidth: 1 }}
           content={<ChartTooltip labelFormatter={(t) => fullFmt(t)} />}
           animationDuration={150}
         />
@@ -81,11 +81,12 @@ export default function TimeSeriesChart({ data }) {
       title="Ticket volume"
       description={`Tickets created per ${daily ? "day" : "hour"}`}
       icon={Activity}
+      tint={TINT.blue}
       stat={
         points.length > 0 && (
           <div className="flex items-baseline gap-4">
-            <p className="text-2xl font-semibold tracking-[-0.02em] text-zinc-900">{total.toLocaleString()}</p>
-            <p className="text-xs text-zinc-500">
+            <p className="font-display text-[28px] font-bold leading-none tracking-[-0.03em] text-zinc-900">{total.toLocaleString()}</p>
+            <p className="text-[12px] text-zinc-500">
               Busiest {daily ? "day" : "hour"}: <span className="font-medium text-zinc-700">{peak.count}</span>
               {peak.t ? ` on ${fullFmt(peak.t)}` : ""}
             </p>

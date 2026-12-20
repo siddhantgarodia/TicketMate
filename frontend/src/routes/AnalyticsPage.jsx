@@ -21,10 +21,10 @@ function LoadingSkeleton() {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-        {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-[116px] rounded-xl" />)}
+        {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-[124px] rounded-[22px]" />)}
       </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Skeleton className="h-80 rounded-xl" /><Skeleton className="h-80 rounded-xl" />
+        <Skeleton className="h-80 rounded-[22px]" /><Skeleton className="h-80 rounded-[22px]" />
       </div>
     </div>
   );
@@ -53,7 +53,6 @@ export default function AnalyticsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Insights"
         title="Analytics"
         description="How the queue is moving, where the AI saves time, and where people step in."
         actions={<SegmentedControl options={RANGES} value={range} onChange={setRange} />}
@@ -67,20 +66,20 @@ export default function AnalyticsPage() {
         // On a range change the previous numbers stay on screen, dimmed, until the new ones arrive.
         <div className={cx("space-y-4 transition-opacity duration-300", loading && "pointer-events-none opacity-50")} aria-busy={loading}>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-            <KPICard index={0} label="Tickets" value={k.total_tickets} icon={Inbox} sub="created in this range" spark={spark} />
-            <KPICard index={1} label="Average turnaround" value={k.avg_tat_hours} decimals={1} suffix="h" icon={Timer} sub="creation to resolution" />
+            <KPICard index={0} label="Tickets" value={k.total_tickets} icon={Inbox} tint="text-ios-blue" sub="created in this range" spark={spark} />
+            <KPICard index={1} label="Average turnaround" value={k.avg_tat_hours} decimals={1} unit="h" icon={Timer} tint="text-ios-teal" sub="creation to resolution" />
             <KPICard
-              index={2} label="SLA breaches" value={k.sla_breach_count} icon={Gauge}
+              index={2} label="SLA breaches" value={k.sla_breach_count} icon={Gauge} tint="text-ios-red"
               status={k.sla_breach_rate > 20 ? { tone: "bad", label: `${k.sla_breach_rate}% of resolved` } : { tone: "good", label: `${k.sla_breach_rate}% of resolved` }}
             />
             <KPICard
-              index={3} label="Sent as drafted" value={k.draft_approval_rate} decimals={1} suffix="%" icon={CheckSquare}
+              index={3} label="Sent as drafted" value={k.draft_approval_rate} decimals={1} unit="%" icon={CheckSquare} tint="text-ios-green"
               status={k.draft_approval_rate >= 70 ? { tone: "good", label: "On target" } : { tone: "warn", label: "Below 70%" }}
               sub="approved without edits"
             />
-            <KPICard index={4} label="Average triage confidence" value={k.avg_classification_confidence * 100} decimals={1} suffix="%" icon={Sparkles} sub="how sure the classifier was" />
+            <KPICard index={4} label="Average triage confidence" value={k.avg_classification_confidence * 100} decimals={1} unit="%" icon={Sparkles} tint="text-ios-purple" sub="how sure the classifier was" />
             <KPICard
-              index={5} label="Average edit distance" value={k.avg_edit_distance} decimals={3} icon={PenLine}
+              index={5} label="Average edit distance" value={k.avg_edit_distance} decimals={3} icon={PenLine} tint="text-ios-orange"
               status={k.avg_edit_distance < 0.2 ? { tone: "good", label: "Light edits" } : { tone: "warn", label: "Heavy edits" }}
               sub="0 = untouched, 1 = rewritten"
             />
@@ -103,7 +102,7 @@ export default function AnalyticsPage() {
 
           <AgentLeaderboard data={data.agent_leaderboard} />
 
-          <p className="pb-2 pt-2 text-center text-2xs text-zinc-400">
+          <p className="pb-2 pt-2 text-center text-[12px] text-zinc-500">
             Funnel, SLA, cohort and refund figures come from plain SQL in <span className="font-mono">backend/sql/</span>.
           </p>
         </div>

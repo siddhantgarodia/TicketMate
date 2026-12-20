@@ -37,9 +37,9 @@ export default function PromptEditor({ value, onChange, rows = 14, autoFocus }) 
   }
 
   return (
-    <div className="overflow-hidden rounded-xl bg-white ring-1 ring-inset ring-zinc-200 transition-shadow focus-within:shadow-focus focus-within:ring-brand-400">
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-zinc-100 bg-zinc-50/70 px-3 py-2">
-        <span className="mr-1 text-2xs text-zinc-500">Insert</span>
+    <div className="overflow-hidden rounded-[14px] bg-white/85 shadow-[0_0_0_0.5px_rgb(0_0_0/0.12)] transition-shadow focus-within:shadow-[0_0_0_1px_#0A84FF,0_0_0_4px_rgb(0_122_255/0.2)]">
+      <div className="flex flex-wrap items-center gap-1.5 border-b hairline bg-black/[0.025] px-3 py-2">
+        <span className="mr-1 text-[12px] text-zinc-500">Insert</span>
         {PROMPT_FIELDS.map((f) => {
           const present = used.has(f.name);
           return (
@@ -49,8 +49,8 @@ export default function PromptEditor({ value, onChange, rows = 14, autoFocus }) 
               onClick={() => insert(f.name)}
               title={f.hint + (f.required ? " (required)" : "")}
               className={cx(
-                "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10.5px] ring-1 ring-inset transition-colors",
-                present ? "bg-emerald-50 text-emerald-700 ring-emerald-600/15" : f.required ? "bg-amber-50 text-amber-800 ring-amber-600/25" : "bg-white text-zinc-600 ring-zinc-200 hover:bg-zinc-100",
+                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10.5px] transition-colors",
+                present ? "bg-ios-green/[0.13] text-ink-green" : f.required ? "bg-ios-orange/[0.14] text-ink-orange" : "bg-black/[0.05] text-zinc-600 hover:bg-black/[0.08]",
               )}
             >
               {present ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
@@ -67,16 +67,16 @@ export default function PromptEditor({ value, onChange, rows = 14, autoFocus }) 
         autoFocus={autoFocus}
         aria-label="Prompt template"
         spellCheck={false}
-        className="block w-full resize-y border-0 bg-transparent px-3.5 py-3 font-mono text-xs leading-relaxed text-zinc-800 focus:outline-none focus:ring-0"
+        className="block w-full resize-y border-0 bg-transparent px-3.5 py-3 font-mono text-[12px] leading-relaxed text-zinc-800 focus:outline-none focus:ring-0"
       />
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-zinc-100 px-3 py-1.5 text-2xs">
-        {missing.length > 0 && <span className="text-amber-700">Needs {missing.map((m) => `{${m}}`).join(" and ")}</span>}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t hairline px-3 py-1.5 text-[12px]">
+        {missing.length > 0 && <span className="text-ink-orange">Needs {missing.map((m) => `{${m}}`).join(" and ")}</span>}
         {unknown.length > 0 && (
-          <span className="text-rose-600">
+          <span className="text-ink-red">
             Unknown {unknown.map((u) => `{${u}}`).join(", ")}: write literal braces as {"{{ }}"}
           </span>
         )}
-        {!missing.length && !unknown.length && <span className="text-emerald-700">Placeholders look right</span>}
+        {!missing.length && !unknown.length && <span className="text-ink-green">Placeholders look right</span>}
         <span className="tabular ml-auto text-zinc-400">{value.length.toLocaleString()} / 10,000</span>
       </div>
     </div>

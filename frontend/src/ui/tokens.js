@@ -1,38 +1,53 @@
 // One place for what each category, status, priority and role looks like, so the queue, the review panel,
-// the charts and the tables always agree.
+// the charts and the tables always agree. Apple system colours: a soft tint behind, the high-contrast ink in front.
 import {
   CreditCard, Wrench, RotateCcw, HelpCircle, CircleDashed, Sparkles, CheckCircle2, PenLine, ShieldAlert,
   AlertTriangle, Loader2, CircleDot, ArrowUp, ArrowRight, ArrowDown,
 } from "lucide-react";
 
 export const CATEGORY = {
-  billing: { label: "Billing", icon: CreditCard, chip: "bg-sky-50 text-sky-700 ring-sky-600/15", dot: "bg-sky-500", hex: "#0ea5e9", soft: "bg-sky-50", text: "text-sky-700" },
-  technical: { label: "Technical", icon: Wrench, chip: "bg-violet-50 text-violet-700 ring-violet-600/15", dot: "bg-violet-500", hex: "#8b5cf6", soft: "bg-violet-50", text: "text-violet-700" },
-  refund: { label: "Refund", icon: RotateCcw, chip: "bg-amber-50 text-amber-700 ring-amber-600/20", dot: "bg-amber-500", hex: "#f59e0b", soft: "bg-amber-50", text: "text-amber-700" },
-  other: { label: "Other", icon: HelpCircle, chip: "bg-zinc-100 text-zinc-600 ring-zinc-500/15", dot: "bg-zinc-400", hex: "#a1a1aa", soft: "bg-zinc-50", text: "text-zinc-600" },
-  unclassified: { label: "Triaging", icon: CircleDashed, chip: "bg-white text-zinc-500 ring-zinc-300/60", dot: "bg-zinc-300", hex: "#d4d4d8", soft: "bg-zinc-50", text: "text-zinc-500" },
+  billing: {
+    label: "Billing", icon: CreditCard, chip: "bg-ios-teal/[0.13] text-ink-teal", dot: "bg-ios-teal", hex: "#30B0C7",
+    soft: "bg-ios-teal/[0.13]", text: "text-ink-teal", tile: "from-[#5DD3E6] to-[#20A2BA]", tint: { icon: "text-ios-teal", text: "text-ink-teal" },
+  },
+  technical: {
+    label: "Technical", icon: Wrench, chip: "bg-ios-purple/[0.12] text-ink-purple", dot: "bg-ios-purple", hex: "#AF52DE",
+    soft: "bg-ios-purple/[0.12]", text: "text-ink-purple", tile: "from-[#C97CF0] to-[#A243D4]", tint: { icon: "text-ios-purple", text: "text-ink-purple" },
+  },
+  refund: {
+    label: "Refund", icon: RotateCcw, chip: "bg-ios-orange/[0.14] text-ink-orange", dot: "bg-ios-orange", hex: "#FF9500",
+    soft: "bg-ios-orange/[0.14]", text: "text-ink-orange", tile: "from-[#FFB443] to-[#FF8A00]", tint: { icon: "text-ios-orange", text: "text-ink-orange" },
+  },
+  other: {
+    label: "Other", icon: HelpCircle, chip: "bg-black/[0.06] text-zinc-600", dot: "bg-ios-gray", hex: "#8E8E93",
+    soft: "bg-black/[0.05]", text: "text-zinc-600", tile: "from-[#AEAEB2] to-[#8A8A8F]", tint: { icon: "text-zinc-400", text: "text-zinc-700" },
+  },
+  unclassified: {
+    label: "Triaging", icon: CircleDashed, chip: "bg-black/[0.05] text-zinc-500", dot: "bg-zinc-300", hex: "#C7C7CC",
+    soft: "bg-black/[0.04]", text: "text-zinc-500", tile: "from-[#C7C7CC] to-[#AEAEB2]", tint: { icon: "text-zinc-400", text: "text-zinc-600" },
+  },
 };
 
 export const STATUS = {
-  new: { label: "New", icon: CircleDot, chip: "bg-white text-zinc-600 ring-zinc-300/70" },
-  processing: { label: "Drafting", icon: Loader2, chip: "bg-zinc-100 text-zinc-600 ring-zinc-500/15", live: true },
-  draft_ready: { label: "Needs review", icon: Sparkles, chip: "bg-brand-50 text-brand-700 ring-brand-600/15" },
-  approved: { label: "Sent", icon: CheckCircle2, chip: "bg-emerald-50 text-emerald-700 ring-emerald-600/15" },
-  edited_sent: { label: "Sent with edits", icon: PenLine, chip: "bg-sky-50 text-sky-700 ring-sky-600/15" },
-  rejected: { label: "Escalated", icon: ShieldAlert, chip: "bg-rose-50 text-rose-700 ring-rose-600/15" },
-  error: { label: "Error", icon: AlertTriangle, chip: "bg-rose-50 text-rose-700 ring-rose-600/15" },
+  new: { label: "New", icon: CircleDot, chip: "bg-black/[0.05] text-zinc-600" },
+  processing: { label: "Drafting", icon: Loader2, chip: "bg-black/[0.05] text-zinc-600", live: true },
+  draft_ready: { label: "Needs review", icon: Sparkles, chip: "bg-ios-blue/[0.12] text-ink-blue" },
+  approved: { label: "Sent", icon: CheckCircle2, chip: "bg-ios-green/[0.14] text-ink-green" },
+  edited_sent: { label: "Sent with edits", icon: PenLine, chip: "bg-ios-mint/[0.14] text-ink-mint" },
+  rejected: { label: "Escalated", icon: ShieldAlert, chip: "bg-ios-red/[0.10] text-ink-red" },
+  error: { label: "Error", icon: AlertTriangle, chip: "bg-ios-red/[0.10] text-ink-red" },
 };
 
 export const PRIORITY = {
-  high: { label: "High", icon: ArrowUp, chip: "bg-rose-50 text-rose-700 ring-rose-600/15", dot: "bg-rose-500" },
-  medium: { label: "Medium", icon: ArrowRight, chip: "bg-amber-50 text-amber-700 ring-amber-600/15", dot: "bg-amber-400" },
-  low: { label: "Low", icon: ArrowDown, chip: "bg-emerald-50 text-emerald-700 ring-emerald-600/15", dot: "bg-emerald-500" },
+  high: { label: "High", icon: ArrowUp, chip: "bg-ios-red/[0.10] text-ink-red", dot: "bg-ios-red" },
+  medium: { label: "Medium", icon: ArrowRight, chip: "bg-ios-orange/[0.13] text-ink-orange", dot: "bg-ios-orange" },
+  low: { label: "Low", icon: ArrowDown, chip: "bg-ios-green/[0.13] text-ink-green", dot: "bg-ios-green" },
 };
 
 export const ROLE = {
-  admin: { label: "Admin", chip: "bg-zinc-900 text-white ring-zinc-900" },
-  senior: { label: "Senior", chip: "bg-brand-50 text-brand-700 ring-brand-600/15" },
-  specialist: { label: "Specialist", chip: "bg-zinc-100 text-zinc-700 ring-zinc-500/15" },
+  admin: { label: "Admin", chip: "bg-ios-purple/[0.12] text-ink-purple" },
+  senior: { label: "Senior", chip: "bg-ios-blue/[0.12] text-ink-blue" },
+  specialist: { label: "Specialist", chip: "bg-black/[0.06] text-zinc-600" },
 };
 
 export const categoryOf = (ticket) => ticket?.classification?.category || "unclassified";

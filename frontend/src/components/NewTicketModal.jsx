@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertCircle, MessageSquarePlus, Send } from "lucide-react";
+import { AlertCircle, Send } from "lucide-react";
 import { createTicket } from "../api";
 import Modal from "../ui/Modal";
 import { Button, Callout, Field, cx } from "../ui/primitives";
@@ -34,13 +34,12 @@ export default function NewTicketModal({ onClose, onCreated }) {
   return (
     <Modal
       onClose={onClose}
-      icon={MessageSquarePlus}
       title="New ticket"
       description="Log a customer message. The AI triages it and drafts a reply for review."
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="dark" icon={Send} type="submit" form="new-ticket" loading={loading} disabled={loading || len < MIN}>
+          <Button variant="primary" icon={Send} type="submit" form="new-ticket" loading={loading} disabled={loading || len < MIN}>
             Create ticket
           </Button>
         </>
@@ -62,8 +61,8 @@ export default function NewTicketModal({ onClose, onCreated }) {
 
         <div>
           <div className="mb-1.5 flex items-baseline justify-between">
-            <label htmlFor="nt-message" className="text-xs font-medium text-zinc-700">Message</label>
-            <span className={cx("tabular text-2xs transition-colors", len > 0 && len < MIN ? "text-amber-600" : "text-zinc-400")}>
+            <label htmlFor="nt-message" className="text-[13px] font-medium text-zinc-600">Message</label>
+            <span className={cx("tabular text-[12px] transition-colors", len > 0 && len < MIN ? "text-ink-orange" : "text-zinc-400")}>
               {len < MIN && len > 0 ? `${MIN - len} more characters` : `${form.message.length} / ${MAX}`}
             </span>
           </div>
@@ -76,8 +75,8 @@ export default function NewTicketModal({ onClose, onCreated }) {
         </div>
 
         <div>
-          <span id="nt-priority" className="mb-1.5 block text-xs font-medium text-zinc-700">Priority</span>
-          <div className="grid grid-cols-3 gap-2" role="group" aria-labelledby="nt-priority">
+          <span id="nt-priority" className="mb-1.5 block text-[13px] font-medium text-zinc-600">Priority</span>
+          <div className="grid grid-cols-3 gap-0.5 rounded-[9px] bg-[rgb(118_118_128/0.12)] p-[2px]" role="group" aria-labelledby="nt-priority">
             {["low", "medium", "high"].map((p) => {
               const meta = PRIORITY[p];
               const active = form.priority === p;
@@ -88,8 +87,8 @@ export default function NewTicketModal({ onClose, onCreated }) {
                   onClick={() => setForm((f) => ({ ...f, priority: p }))}
                   aria-pressed={active}
                   className={cx(
-                    "flex h-9 items-center justify-center gap-2 rounded-lg text-[13px] font-medium ring-1 ring-inset transition-all duration-150",
-                    active ? "bg-zinc-900 text-white ring-zinc-900 shadow-xs" : "bg-white text-zinc-600 ring-zinc-200 hover:ring-zinc-300 hover:text-zinc-900",
+                    "flex h-8 items-center justify-center gap-2 rounded-[7px] text-[13px] transition-all duration-200 ease-out-expo",
+                    active ? "bg-white font-semibold text-zinc-900 shadow-pill" : "font-medium text-zinc-600 hover:text-zinc-900",
                   )}
                 >
                   <span className={cx("h-1.5 w-1.5 rounded-full", meta.dot)} />

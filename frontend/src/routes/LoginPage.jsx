@@ -1,24 +1,16 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  ArrowRight, BarChart3, CheckCircle2, Eye, EyeOff, Lock, Mail, ShieldCheck, Sparkles, AlertCircle,
-} from "lucide-react";
+import { AlertCircle, ArrowRight, ChevronRight, CreditCard, Eye, EyeOff, RotateCcw, ShieldCheck, UserCog, Wrench } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { LogoMark } from "../ui/Logo";
-import { Button, Callout, cx } from "../ui/primitives";
+import { Button, Callout, IconTile, cx } from "../ui/primitives";
 
 const DEMO_ACCOUNTS = [
-  { email: "senior@supporttriangle.com", password: "senior123", role: "Senior agent", note: "Approves refunds, runs A/B tests, analytics" },
-  { email: "refund@supporttriangle.com", password: "refund123", role: "Refund specialist", note: "Refund queue" },
-  { email: "billing@supporttriangle.com", password: "billing123", role: "Billing specialist", note: "Billing queue" },
-  { email: "technical@supporttriangle.com", password: "technical123", role: "Technical specialist", note: "Technical queue" },
-  { email: "admin@supporttriangle.com", password: "admin123", role: "Admin", note: "Everything, plus team management" },
-];
-
-const POINTS = [
-  { icon: Sparkles, title: "Drafts with sources", text: "Every reply cites the help article or account record it came from." },
-  { icon: ShieldCheck, title: "People stay in charge", text: "Refunds come from policy rules, and nothing is sent until an agent approves it." },
-  { icon: BarChart3, title: "Measured, not guessed", text: "Funnel, SLAs, repeat contact and A/B tests of the prompts." },
+  { email: "senior@supporttriangle.com", password: "senior123", role: "Senior agent", note: "Approves refunds, runs A/B tests, analytics", icon: ShieldCheck, tile: "from-[#4AA8FF] to-[#0A6CFF]" },
+  { email: "refund@supporttriangle.com", password: "refund123", role: "Refund specialist", note: "Refund queue", icon: RotateCcw, tile: "from-[#FFB443] to-[#FF8A00]" },
+  { email: "billing@supporttriangle.com", password: "billing123", role: "Billing specialist", note: "Billing queue", icon: CreditCard, tile: "from-[#5DD3E6] to-[#20A2BA]" },
+  { email: "technical@supporttriangle.com", password: "technical123", role: "Technical specialist", note: "Technical queue", icon: Wrench, tile: "from-[#C97CF0] to-[#A243D4]" },
+  { email: "admin@supporttriangle.com", password: "admin123", role: "Admin", note: "Everything, plus team management", icon: UserCog, tile: "from-[#8E8E93] to-[#636366]" },
 ];
 
 function loginError(err) {
@@ -27,37 +19,6 @@ function loginError(err) {
   if (detail) return Array.isArray(detail) ? detail[0]?.msg : detail;
   if (status) return `The server answered with HTTP ${status}. Please try again in a moment.`;
   return "Can't reach the server. Check your connection and try again.";
-}
-
-function PreviewCard() {
-  return (
-    <div className="relative mx-auto w-full max-w-sm animate-float">
-      <div className="absolute -inset-6 rounded-[28px] bg-brand-500/20 blur-2xl" />
-      <div className="relative rounded-2xl bg-white/95 p-4 text-left shadow-overlay ring-1 ring-white/40 backdrop-blur">
-        <div className="mb-3 flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-1.5 py-0.5 text-2xs font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20">
-            Refund · 96%
-          </span>
-          <span className="text-2xs text-zinc-400">Drafted in 2.1s</span>
-        </div>
-        <p className="text-[13px] leading-relaxed text-zinc-700">
-          Hi Fatima, the renewal was charged 1 day ago, inside our 14-day window, so you're eligible for a full refund
-          <span className="mx-0.5 rounded bg-brand-50 px-1 font-mono text-[10px] text-brand-700 ring-1 ring-inset ring-brand-600/15">refund_eligibility</span>.
-          Card refunds take 5–7 business days
-          <span className="mx-0.5 rounded bg-brand-50 px-1 font-mono text-[10px] text-brand-700 ring-1 ring-inset ring-brand-600/15">refund_timelines</span>.
-        </p>
-        <div className="mt-3 flex items-center justify-between rounded-xl bg-zinc-50 px-3 py-2 ring-1 ring-inset ring-zinc-200/70">
-          <div>
-            <p className="text-2xs text-zinc-500">Proposed by the refund rules</p>
-            <p className="text-sm font-semibold text-zinc-900">$948.00 full refund</p>
-          </div>
-          <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-2xs font-semibold text-white">
-            <CheckCircle2 className="h-3 w-3" /> Approve
-          </span>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 export default function LoginPage() {
@@ -98,125 +59,78 @@ export default function LoginPage() {
   const busy = loading || demoLoading !== null;
 
   return (
-    <div className="flex min-h-screen bg-white">
-      {/* Product panel */}
-      <div className="relative hidden w-[46%] overflow-hidden bg-zinc-950 lg:flex lg:flex-col">
-        <div className="absolute inset-0 bg-[radial-gradient(60%_50%_at_20%_10%,rgb(99_102_241/0.35),transparent),radial-gradient(50%_40%_at_90%_80%,rgb(139_92_246/0.28),transparent)]" />
-        <div
-          className="absolute inset-0 opacity-[0.07]"
-          style={{ backgroundImage: "linear-gradient(white 1px, transparent 1px), linear-gradient(90deg, white 1px, transparent 1px)", backgroundSize: "36px 36px" }}
-        />
-        <div className="relative flex flex-1 flex-col px-12 py-10">
-          <div className="flex items-center gap-2.5">
-            <LogoMark className="h-8 w-8" />
-            <span className="text-[15px] font-semibold tracking-[-0.01em] text-white">SupportTriangle</span>
-          </div>
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-5 py-12">
+      <div className="wallpaper-vivid pointer-events-none fixed inset-0 -z-10" aria-hidden />
 
-          <div className="mt-auto mb-10 animate-fade-up">
-            <h2 className="max-w-md text-[30px] font-semibold leading-[1.15] tracking-[-0.025em] text-white">
-              Every reply drafted, sourced and checked. Then a person sends it.
-            </h2>
-            <div className="mt-8 space-y-5">
-              {POINTS.map(({ icon: Icon, title, text }, i) => (
-                <div key={title} className="flex gap-3.5 animate-fade-up" style={{ animationDelay: `${120 + i * 80}ms` }}>
-                  <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.07] text-brand-300 ring-1 ring-inset ring-white/10">
-                    <Icon className="h-4 w-4" strokeWidth={2} />
-                  </span>
-                  <div>
-                    <p className="text-sm font-medium text-white">{title}</p>
-                    <p className="mt-0.5 text-[13px] leading-relaxed text-zinc-400">{text}</p>
-                  </div>
-                </div>
-              ))}
+      <div className="w-full max-w-[400px]">
+        <div className="flex flex-col items-center text-center animate-fade-up">
+          <LogoMark className="h-16 w-16" />
+          <h1 className="mt-5 font-display text-[28px] font-bold tracking-[-0.025em] text-zinc-900">Sign in to SupportTriangle</h1>
+          <p className="mt-1.5 max-w-[360px] text-balance text-[15px] leading-snug text-zinc-600">
+            The AI drafts every reply with its sources. A person checks it and sends it.
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="glass-strong mt-7 rounded-[26px] p-5 animate-fade-up" style={{ animationDelay: "60ms" }}>
+          {/* Grouped fields, as on iOS: one surface, a hairline between */}
+          <div className="divide-y divide-black/[0.07] overflow-hidden rounded-[14px] bg-white/80 shadow-[0_0_0_0.5px_rgb(0_0_0/0.1)] transition-shadow focus-within:shadow-focus">
+            <input
+              type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)}
+              aria-label="Email" placeholder="Email"
+              className="block h-12 w-full border-0 bg-transparent px-4 text-[15px] text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
+            />
+            <div className="relative">
+              <input
+                type={showPassword ? "text" : "password"} required autoComplete="current-password" value={password}
+                onChange={(e) => setPassword(e.target.value)} aria-label="Password" placeholder="Password"
+                className="block h-12 w-full border-0 bg-transparent pl-4 pr-12 text-[15px] text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
+              />
+              <button
+                type="button" onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-2 text-zinc-400 transition-colors hover:bg-black/[0.05] hover:text-zinc-700"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
             </div>
           </div>
 
-          <div className="mb-auto animate-fade-up" style={{ animationDelay: "360ms" }}>
-            <PreviewCard />
-          </div>
+          {error && <Callout tone="danger" icon={AlertCircle} className="mt-3">{error}</Callout>}
 
-          <p className="mt-10 text-2xs text-zinc-500">A portfolio project. Customers, accounts and charges are demo data.</p>
-        </div>
-      </div>
+          <Button type="submit" variant="primary" size="lg" className="mt-4 w-full" loading={loading} disabled={busy} iconRight={loading ? null : ArrowRight}>
+            {loading ? "Signing in…" : "Sign in"}
+          </Button>
+        </form>
 
-      {/* Sign-in form */}
-      <div className="flex flex-1 items-center justify-center px-6 py-12">
-        <div className="w-full max-w-[380px] animate-fade-up">
-          <div className="mb-8 lg:hidden">
-            <LogoMark className="h-10 w-10" />
-          </div>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-zinc-900">Welcome back</h1>
-          <p className="mt-1.5 text-sm text-zinc-500">Sign in to your support workspace.</p>
-
-          <form onSubmit={handleSubmit} className="mt-8 space-y-4">
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-zinc-700">Work email</span>
-              <div className="relative">
-                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-                <input
-                  type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)}
-                  className="field h-10 pl-9" placeholder="you@company.com"
-                />
+        <p className="mb-2 mt-7 px-4 text-[13px] font-semibold text-zinc-600 animate-fade-up" style={{ animationDelay: "120ms" }}>Or try a demo account</p>
+        <div className="glass overflow-hidden rounded-[22px] animate-fade-up" style={{ animationDelay: "160ms" }}>
+          {DEMO_ACCOUNTS.map((a, i) => (
+            <button
+              key={a.email}
+              type="button"
+              onClick={() => signInAs(a)}
+              disabled={busy}
+              className={cx(
+                "group relative flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors duration-150 hover:bg-white/50 active:bg-white/70",
+                "disabled:cursor-wait disabled:opacity-60",
+                i > 0 && "before:absolute before:left-[60px] before:right-0 before:top-0 before:h-px before:bg-black/[0.07]",
+              )}
+            >
+              <IconTile icon={a.icon} gradient={a.tile} />
+              <div className="min-w-0 flex-1">
+                <p className="text-[14px] font-medium text-zinc-900">{a.role}</p>
+                <p className="truncate text-[12px] text-zinc-500">{a.note}</p>
               </div>
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-medium text-zinc-700">Password</span>
-              <div className="relative">
-                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-                <input
-                  type={showPassword ? "text" : "password"} required autoComplete="current-password" value={password}
-                  onChange={(e) => setPassword(e.target.value)} className="field h-10 pl-9 pr-10" placeholder="••••••••"
-                />
-                <button
-                  type="button" onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700"
-                >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </label>
-
-            {error && <Callout tone="danger" icon={AlertCircle}>{error}</Callout>}
-
-            <Button type="submit" variant="dark" size="lg" className="w-full" loading={loading} disabled={busy} iconRight={loading ? null : ArrowRight}>
-              {loading ? "Signing in" : "Sign in"}
-            </Button>
-          </form>
-
-          <div className="my-8 flex items-center gap-3">
-            <span className="h-px flex-1 bg-zinc-200" />
-            <span className="text-2xs font-medium text-zinc-400">OR EXPLORE AS A DEMO USER</span>
-            <span className="h-px flex-1 bg-zinc-200" />
-          </div>
-
-          <div className="space-y-1.5">
-            {DEMO_ACCOUNTS.map((a, i) => (
-              <button
-                key={a.email}
-                type="button"
-                onClick={() => signInAs(a)}
-                disabled={busy}
-                style={{ animationDelay: `${80 + i * 40}ms` }}
-                className={cx(
-                  "group flex w-full items-center gap-3 rounded-xl border border-zinc-200/80 bg-white px-3.5 py-2.5 text-left shadow-xs",
-                  "transition-all duration-150 hover:-translate-y-px hover:border-zinc-300 hover:shadow-raised active:translate-y-0",
-                  "disabled:cursor-wait disabled:opacity-60 animate-fade-up",
-                )}
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-medium text-zinc-900">{a.role}</p>
-                  <p className="truncate text-2xs text-zinc-500">{a.note}</p>
-                </div>
-                {demoLoading === a.email ? (
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-800" />
-                ) : (
-                  <ArrowRight className="h-4 w-4 text-zinc-300 transition-all duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-700" />
-                )}
-              </button>
-            ))}
-          </div>
+              {demoLoading === a.email ? (
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-700" />
+              ) : (
+                <ChevronRight className="h-4 w-4 text-zinc-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-zinc-500" strokeWidth={2.4} />
+              )}
+            </button>
+          ))}
         </div>
+
+        <p className="mt-6 text-center text-[12px] text-zinc-500">A portfolio project. Customers, accounts and charges are demo data.</p>
       </div>
     </div>
   );

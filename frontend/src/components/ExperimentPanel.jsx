@@ -10,23 +10,23 @@ const LIFTS = [0.05, 0.1, 0.15, 0.2];
 
 function VariantCard({ label, tag, stats, target, index }) {
   return (
-    <div className="rounded-xl bg-white p-3.5 ring-1 ring-inset ring-zinc-200/80 animate-fade-up" style={{ animationDelay: `${index * 60}ms` }}>
+    <div className="inset-surface rounded-[16px] p-4 animate-fade-up" style={{ animationDelay: `${index * 60}ms` }}>
       <div className="flex items-center gap-2">
-        <span className={cx("inline-flex h-6 w-6 items-center justify-center rounded-md text-xs font-bold", stats.variant === "A" ? "bg-zinc-900 text-white" : "bg-brand-600 text-white")}>
+        <span className={cx("inline-flex h-6 w-6 items-center justify-center rounded-full text-[12px] font-bold text-white", stats.variant === "A" ? "bg-zinc-500" : "bg-ios-blue")}>
           {stats.variant}
         </span>
-        <p className="text-[13px] font-medium text-zinc-900">{label}</p>
-        <span className="text-2xs text-zinc-400">{tag}</span>
+        <p className="text-[14px] font-semibold text-zinc-900">{label}</p>
+        <span className="text-[12px] text-zinc-400">{tag}</span>
       </div>
       <div className="mt-3 flex items-baseline justify-between">
-        <p className="text-xl font-semibold tracking-[-0.02em] text-zinc-900">{pct(stats.sent_unchanged_rate)}</p>
-        <p className="text-2xs text-zinc-500">sent unchanged</p>
+        <p className="font-display text-[24px] font-bold tracking-[-0.025em] text-zinc-900">{pct(stats.sent_unchanged_rate)}</p>
+        <p className="text-[12px] text-zinc-500">sent unchanged</p>
       </div>
       <div className="mt-2.5">
-        <ProgressBar value={stats.reviewed} max={target} tone={stats.variant === "A" ? "bg-zinc-700" : "bg-brand-500"} delay={index * 80} />
-        <p className="tabular mt-1.5 text-2xs text-zinc-500">{stats.reviewed} of {target} reviewed · {stats.drafted} drafted</p>
+        <ProgressBar value={stats.reviewed} max={target} tone={stats.variant === "A" ? "bg-zinc-500" : "bg-ios-blue"} delay={index * 80} />
+        <p className="tabular mt-1.5 text-[12px] text-zinc-500">{stats.reviewed} of {target} reviewed · {stats.drafted} drafted</p>
       </div>
-      <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-zinc-100 pt-2.5 text-2xs">
+      <dl className="mt-3 grid grid-cols-2 gap-2 border-t hairline pt-2.5 text-[12px]">
         <div><dt className="text-zinc-500">Rejected</dt><dd className="tabular mt-0.5 font-medium text-zinc-800">{pct(stats.rejection_rate)}</dd></div>
         <div><dt className="text-zinc-500">Mean edit distance</dt><dd className="tabular mt-0.5 font-medium text-zinc-800">{stats.mean_edit_distance ?? "–"}</dd></div>
       </dl>
@@ -84,9 +84,9 @@ export default function ExperimentPanel({ persona, experiments, onChange }) {
     <div>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <FlaskConical className="h-4 w-4 text-zinc-400" />
-          <h3 className="text-[13px] font-semibold text-zinc-900">A/B test</h3>
-          {running && <Badge className="bg-brand-50 text-brand-700 ring-brand-600/15"><LiveDot /> Running</Badge>}
+          <FlaskConical className="h-4 w-4 text-ios-purple" strokeWidth={2.2} />
+          <h3 className="text-[14px] font-semibold text-zinc-900">A/B test</h3>
+          {running && <Badge className="bg-ios-blue/[0.12] text-ink-blue"><LiveDot /> Running</Badge>}
         </div>
         {!running && !form && (
           <Button
@@ -99,7 +99,7 @@ export default function ExperimentPanel({ persona, experiments, onChange }) {
       </div>
 
       {!running && !form && !past.length && (
-        <p className="mt-1.5 text-xs text-zinc-500">Try a different prompt on half the new tickets and see whether more drafts go out unchanged.</p>
+        <p className="mt-1 text-[13px] text-zinc-500">Try a different prompt on half the new tickets and see whether more drafts go out unchanged.</p>
       )}
 
       {error && <Callout tone="danger" icon={AlertTriangle} className="mt-3">{error}</Callout>}
@@ -109,7 +109,7 @@ export default function ExperimentPanel({ persona, experiments, onChange }) {
         <div>
           {form && (
             <div className="mt-4 space-y-3">
-              <p className="text-xs leading-relaxed text-zinc-500">
+              <p className="text-[13px] leading-relaxed text-zinc-500">
                 Half of new {persona.category} tickets will be drafted with variant B, the other half with the live prompt (A).
                 The main metric is the share of drafts sent unchanged.
               </p>
@@ -123,25 +123,27 @@ export default function ExperimentPanel({ persona, experiments, onChange }) {
                 </Field>
               </div>
               <div>
-                <span id={`lift-${persona.category}`} className="mb-1.5 block text-xs font-medium text-zinc-700">Smallest lift worth detecting</span>
-                <div className="flex flex-wrap items-center gap-2" role="group" aria-labelledby={`lift-${persona.category}`}>
+                <span id={`lift-${persona.category}`} className="mb-1.5 block text-[13px] font-medium text-zinc-600">Smallest lift worth detecting</span>
+                <div className="flex flex-wrap items-center gap-3" role="group" aria-labelledby={`lift-${persona.category}`}>
+                  <div className="inline-flex rounded-[9px] bg-[rgb(118_118_128/0.12)] p-[2px]">
                   {LIFTS.map((v) => (
                     <button
                       key={v} type="button" onClick={() => setForm({ ...form, min_detectable_lift: v })}
                       aria-pressed={Number(form.min_detectable_lift) === v}
                       className={cx(
-                        "h-8 rounded-lg px-3 text-xs font-medium ring-1 ring-inset transition-all duration-150",
-                        Number(form.min_detectable_lift) === v ? "bg-zinc-900 text-white ring-zinc-900" : "bg-white text-zinc-600 ring-zinc-200 hover:ring-zinc-300",
+                        "h-7 rounded-[7px] px-3 text-[13px] transition-all duration-200 ease-out-expo",
+                        Number(form.min_detectable_lift) === v ? "bg-white font-semibold text-zinc-900 shadow-pill" : "font-medium text-zinc-600 hover:text-zinc-900",
                       )}
                     >
                       {Math.round(v * 100)} points
                     </button>
                   ))}
-                  <span className="text-2xs text-zinc-500">Smaller lifts need more tickets.</span>
+                  </div>
+                  <span className="text-[12px] text-zinc-500">Smaller lifts need more tickets.</span>
                 </div>
               </div>
               <div>
-                <span className="mb-1.5 block text-xs font-medium text-zinc-700">Variant B prompt</span>
+                <span className="mb-1.5 block text-[13px] font-medium text-zinc-600">Variant B prompt</span>
                 <PromptEditor value={form.variant_b_prompt} onChange={(v) => setForm({ ...form, variant_b_prompt: v })} rows={10} />
               </div>
               <div className="flex justify-end gap-2">
@@ -160,9 +162,9 @@ export default function ExperimentPanel({ persona, experiments, onChange }) {
       {running && (
         <div className="mt-3 space-y-3 animate-fade-in">
           <div>
-            <p className="text-sm font-medium text-zinc-900">{running.name}</p>
-            {running.hypothesis && <p className="mt-0.5 text-xs text-zinc-500">{running.hypothesis}</p>}
-            <p className="mt-1 text-2xs leading-relaxed text-zinc-400">
+            <p className="text-[15px] font-semibold text-zinc-900">{running.name}</p>
+            {running.hypothesis && <p className="mt-0.5 text-[13px] text-zinc-500">{running.hypothesis}</p>}
+            <p className="mt-1 text-[12px] leading-relaxed text-zinc-400">
               Planned: {running.planned_n_per_variant} reviewed drafts per variant, to detect a {Math.round(running.min_detectable_lift * 100)}-point
               lift from a {pct(running.baseline_rate)} baseline (80% power, 5% significance).
             </p>
@@ -176,7 +178,7 @@ export default function ExperimentPanel({ persona, experiments, onChange }) {
           <Callout tone={running.ready ? "info" : "neutral"} icon={running.ready ? Trophy : Hourglass} title={running.ready ? "Result" : "No verdict yet"}>
             {running.verdict}
             {running.test && (
-              <span className="tabular mt-1.5 block text-2xs opacity-80">
+              <span className="tabular mt-1.5 block text-[12px] opacity-80">
                 Difference {running.test.diff >= 0 ? "+" : ""}{(running.test.diff * 100).toFixed(1)} pts · 95% CI {(running.test.ci_low * 100).toFixed(1)} to {(running.test.ci_high * 100).toFixed(1)} · p = {running.test.p_value.toFixed(3)}
               </span>
             )}
@@ -186,7 +188,7 @@ export default function ExperimentPanel({ persona, experiments, onChange }) {
             <Callout tone="warn" icon={AlertTriangle} title="Promote B before the test finishes?">
               It hasn't reached its planned sample size, so any difference so far could be chance.
               <div className="mt-2 flex gap-2">
-                <Button variant="dark" size="xs" onClick={() => stop(true)} loading={busy}>Promote B anyway</Button>
+                <Button variant="primary" size="xs" onClick={() => stop(true)} loading={busy}>Promote B anyway</Button>
                 <Button variant="ghost" size="xs" onClick={() => setConfirmEarly(false)}>Keep testing</Button>
               </div>
             </Callout>
@@ -205,8 +207,8 @@ export default function ExperimentPanel({ persona, experiments, onChange }) {
       {past.length > 0 && (
         <ul className="mt-3 space-y-1">
           {past.map((e) => (
-            <li key={e.id} className="flex items-center gap-2 text-2xs text-zinc-500">
-              <span className={cx("h-1.5 w-1.5 rounded-full", e.outcome === "promoted_b" ? "bg-brand-500" : "bg-zinc-300")} />
+            <li key={e.id} className="flex items-center gap-2 text-[12px] text-zinc-500">
+              <span className={cx("h-1.5 w-1.5 rounded-full", e.outcome === "promoted_b" ? "bg-ios-blue" : "bg-zinc-300")} />
               <span className="font-medium text-zinc-700">{e.name}</span>
               <span>· {e.outcome === "promoted_b" ? "B became the live prompt" : "kept A"}</span>
               <span className="tabular text-zinc-400">(A {e.a.reviewed}, B {e.b.reviewed} reviewed)</span>

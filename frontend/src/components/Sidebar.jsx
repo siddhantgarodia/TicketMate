@@ -12,6 +12,7 @@ const NAV = [
   { to: "/users", label: "Team", icon: Users, roles: ["admin"] },
 ];
 
+// A floating glass sidebar, like the ones in macOS: blue symbols, a soft grey selection.
 export default function Sidebar() {
   const user = getUser();
   const navigate = useNavigate();
@@ -23,19 +24,16 @@ export default function Sidebar() {
   }
 
   return (
-    <aside className="flex w-[68px] shrink-0 flex-col border-r border-zinc-200/80 bg-white lg:w-[244px]">
+    <aside className="glass relative z-10 flex w-[64px] shrink-0 flex-col rounded-[22px] lg:w-[232px]">
       {/* Brand */}
-      <div className="flex h-16 items-center gap-2.5 px-4 lg:px-5">
-        <LogoMark className="h-8 w-8" />
-        <div className="hidden leading-tight lg:block">
-          <p className="text-[15px] font-semibold tracking-[-0.01em] text-zinc-900">SupportTriangle</p>
-          <p className="text-2xs text-zinc-500">Support workspace</p>
-        </div>
+      <div className="flex h-[68px] items-center gap-2.5 px-3.5 lg:px-4">
+        <LogoMark className="h-9 w-9" />
+        <p className="hidden text-[15px] font-semibold tracking-[-0.015em] text-zinc-900 lg:block">SupportTriangle</p>
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 space-y-0.5 px-3 pt-3">
-        <p className="eyebrow hidden px-2 pb-2 lg:block">Workspace</p>
+      <nav className="flex-1 space-y-0.5 px-2.5">
+        <p className="hidden px-2.5 pb-1.5 text-[11px] font-semibold text-zinc-400 lg:block">Workspace</p>
         {NAV.filter((item) => item.roles.includes(user?.role)).map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
@@ -43,47 +41,34 @@ export default function Sidebar() {
             title={label}
             className={({ isActive }) =>
               cx(
-                "group relative flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors duration-150",
+                "group flex h-9 items-center gap-2.5 rounded-[10px] px-2.5 text-[14px] transition-colors duration-150",
                 "justify-center lg:justify-start",
-                isActive ? "bg-zinc-100 text-zinc-900" : "text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900",
+                isActive ? "bg-black/[0.07] font-semibold text-zinc-900" : "text-zinc-700 hover:bg-black/[0.04]",
               )
             }
           >
-            {({ isActive }) => (
-              <>
-                <span
-                  className={cx(
-                    "absolute -left-3 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-brand-500 transition-all duration-300 ease-out-expo",
-                    isActive ? "opacity-100 scale-y-100" : "opacity-0 scale-y-50",
-                  )}
-                />
-                <Icon
-                  className={cx("h-[18px] w-[18px] shrink-0 transition-colors", isActive ? "text-brand-600" : "text-zinc-400 group-hover:text-zinc-600")}
-                  strokeWidth={2}
-                />
-                <span className="hidden lg:inline">{label}</span>
-              </>
-            )}
+            <Icon className="h-[18px] w-[18px] shrink-0 text-ios-blue" strokeWidth={2} />
+            <span className="hidden lg:inline">{label}</span>
           </NavLink>
         ))}
       </nav>
 
       {/* Signed-in user */}
-      <div className="border-t border-zinc-100 p-3">
-        <div className="flex items-center gap-2.5 rounded-xl p-1.5 lg:p-2">
+      <div className="p-2.5">
+        <div className="flex items-center gap-2.5 rounded-[14px] p-1.5 lg:bg-white/50 lg:shadow-[0_0_0_0.5px_rgb(0_0_0/0.06)]">
           <Avatar name={user?.full_name || user?.email || "?"} size="sm" className="mx-auto lg:mx-0" />
           <div className="hidden min-w-0 flex-1 lg:block">
-            <p className="truncate text-[13px] font-medium text-zinc-900">{user?.full_name}</p>
-            <div className="mt-0.5 flex items-center gap-1.5">
-              <span className={cx("rounded px-1.5 py-px text-[10px] font-semibold ring-1 ring-inset", role.chip)}>{role.label}</span>
-              {user?.assigned_category && <span className="truncate text-2xs capitalize text-zinc-500">{user.assigned_category} queue</span>}
-            </div>
+            <p className="truncate text-[13px] font-semibold text-zinc-900">{user?.full_name}</p>
+            <p className="truncate text-[11px] text-zinc-500">
+              {role.label}
+              {user?.assigned_category && <span className="capitalize"> · {user.assigned_category} queue</span>}
+            </p>
           </div>
           <button
             onClick={handleLogout}
             title="Sign out"
             aria-label="Sign out"
-            className="hidden rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 lg:block"
+            className="hidden rounded-full p-1.5 text-zinc-400 transition-colors hover:bg-black/[0.05] hover:text-zinc-800 lg:block"
           >
             <LogOut className="h-4 w-4" />
           </button>
@@ -92,7 +77,7 @@ export default function Sidebar() {
           onClick={handleLogout}
           title="Sign out"
           aria-label="Sign out"
-          className="mt-1 flex w-full justify-center rounded-lg p-2 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 lg:hidden"
+          className="mt-1 flex w-full justify-center rounded-[10px] p-2 text-zinc-400 transition-colors hover:bg-black/[0.05] hover:text-zinc-800 lg:hidden"
         >
           <LogOut className="h-4 w-4" />
         </button>
