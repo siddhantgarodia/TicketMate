@@ -201,7 +201,8 @@ def account_facts(acc: Optional[dict], check: Optional[RefundCheck]) -> str:
                      + (f", {_money(check.amount)}" if check.amount else "") + f". {check.summary}")
         if check.moves_money:
             lines.append("- This refund is NOT issued yet: a support agent must approve it"
-                         + (" (manager approval needed: over $200)" if check.needs_manager else "")
+                         + (" (manager approval needed: over $200)" if check.needs_manager
+                            else " (no manager approval needed: $200 or less; do not mention a manager)")
                          + ". Tell the customer it has been submitted for approval; do not say it is done, "
                          "and do not mention any other amount.")
         elif check.decision == "needs_person":

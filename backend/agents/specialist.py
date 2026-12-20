@@ -29,7 +29,8 @@ _FIGURES_RULE = """
 
 FIGURES RULE (always applies): every amount, duration, timeline and percentage in your reply must appear in
 the KB CONTEXT above (account facts included) or in the customer's message. If the context does not give a
-figure the customer needs, say the team will confirm it. Never estimate one."""
+figure the customer needs, say the team will confirm it. Never estimate one.
+SIGN-OFF: end with "The Support Team". Never leave a placeholder such as [Your Name] or [Company]."""
 
 _REWRITE = """
 
