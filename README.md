@@ -32,8 +32,8 @@ Ticket submitted
  Reject  → escalated for manual handling
       │
       ▼
- Feedback stored as embedding
- (improves future few-shot examples automatically)
+ Approved and edited replies are kept as examples
+ (the most similar ones are added to future prompts as few-shot examples)
 ```
 
 ---
@@ -50,7 +50,7 @@ SupportTriangle/
 │   ├── seed.py                # Idempotent seed: 5 users, 3 personas, 15 tickets
 │   ├── analytics.py           # TAT, SLA breach, approval rate, agent leaderboard
 │   ├── graph.py               # LangGraph pipeline (supervisor → specialist/fallback)
-│   ├── few_shot.py            # Embedding store + cosine retrieval for few-shot
+│   ├── few_shot.py            # BM25 search over past approved replies for few-shot
 │   │
 │   ├── agents/
 │   │   ├── supervisor.py      # Classifies ticket → category + confidence
@@ -58,8 +58,8 @@ SupportTriangle/
 │   │   └── fallback.py        # Returns escalation draft when confidence is low
 │   │
 │   ├── rag/
-│   │   ├── ingest_kbs.py      # Chunks KB markdown files → ChromaDB collections
-│   │   └── retriever.py       # Semantic search over KB namespace, returns top-k chunks
+│   │   ├── ingest_kbs.py      # Chunks KB markdown files → in-memory BM25 index per category
+│   │   └── retriever.py       # BM25 keyword search over a KB namespace, returns top-k chunks
 │   │
 │   ├── routers/
 │   │   ├── auth_router.py     # POST /auth/login, GET /auth/me
@@ -135,7 +135,7 @@ Five SQLite tables managed by SQLAlchemy:
 |---|---|
 | `users` | Authenticated accounts with role and assigned category |
 | `tickets` | Incoming tickets with pipeline output and resolution state |
-| `feedback_log` | Every agent action (approve/edit/reject) with edit distance and embedding |
+| `feedback_log` | Every agent action (approve/edit/reject) with edit distance |
 | `personas` | Per-category prompt templates, editable at runtime |
 | `audit_log` | Immutable trail of logins, overrides, and persona edits |
 
@@ -185,9 +185,9 @@ Specialists are assigned a single category (`billing`, `technical`, or `refund`)
 
 **LangGraph pipeline** — `supervisor → fetch_few_shot → [route] → specialist/fallback → END`. State is a typed dict passed through each node. The graph is compiled once and reused.
 
-**RAG with ChromaDB** — knowledge base markdown files are chunked (400 tokens, 40 overlap) and embedded with `sentence-transformers/all-MiniLM-L6-v2` at startup. Each category has its own ChromaDB collection (`kb_billing`, `kb_technical`, `kb_refund`).
+**RAG with BM25 keyword retrieval** — knowledge base markdown files are chunked (about 300 words, 30-word overlap) and indexed in memory with BM25 (`rank-bm25`) at startup, one index per category (billing, technical, refund). The first version used ChromaDB with `sentence-transformers/all-MiniLM-L6-v2` embeddings; it was replaced by BM25 so the backend fits Vercel's serverless deployment without a vector database or an 80 MB embedding model.
 
-**Few-shot memory** — every approved or edited response is stored with a sentence-transformer embedding of the ticket message. At inference time the top-3 most similar past examples are injected into the specialist prompt, making the system improve over time without retraining.
+**Few-shot memory** — every approved or edited response is kept in `feedback_log`. At inference time BM25 finds the 3 past tickets in the same category most similar to the new one, and their final replies are added to the specialist prompt, so the system improves from agent edits without retraining.
 
 **Persona-as-config** — prompt templates live in the `personas` database table, not in files. Senior users can edit them via the UI and the next LLM call uses the updated template with no restart required.
 
@@ -254,7 +254,6 @@ All values are in [backend/config.py](backend/config.py).
 |---|---|---|
 | `LLM_MODEL` | `llama-3.3-70b-versatile` | Groq model for classification and drafting |
 | `LLM_TEMPERATURE` | `0.2` | Lower = more deterministic responses |
-| `EMBEDDING_MODEL` | `all-MiniLM-L6-v2` | Sentence-transformer for KB and few-shot embeddings |
 | `RETRIEVAL_TOP_K` | `5` | KB chunks injected into each specialist prompt |
 | `FEW_SHOT_TOP_K` | `3` | Past approved examples injected into each specialist prompt |
 | `CLASSIFICATION_MIN_CONFIDENCE` | `0.6` | Below this threshold the ticket goes to fallback |
