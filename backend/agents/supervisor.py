@@ -37,6 +37,9 @@ def classify_ticket(subject: str, message: str) -> TicketClassification:
             result = llm.invoke(prompt)
             return result
         except Exception as e:
+            # Error type and HTTP status only (no message text), so a reviewer can see why the AI step failed.
+            status = getattr(e, "status_code", None)
+            error_label = type(e).__name__ + (f", HTTP {status}" if status else "")
             if attempt == 0:
                 logger.warning(f"Classification retry after error: {e}")
                 continue
@@ -44,6 +47,6 @@ def classify_ticket(subject: str, message: str) -> TicketClassification:
             return TicketClassification(
                 category="other",
                 confidence=0.0,
-                reasoning="Classification failed — defaulting to 'other' for human review.",
+                reasoning=f"Classification failed ({error_label}) — defaulting to 'other' for human review.",
                 suggested_priority="medium",
             )

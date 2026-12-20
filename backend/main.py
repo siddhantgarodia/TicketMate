@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from logging_config import setup_logging
-from config import SYNC_TICKET_PROCESSING, ALLOWED_ORIGINS, CONFIG_ERROR
+from config import SYNC_TICKET_PROCESSING, ALLOWED_ORIGINS, CONFIG_ERROR, LLM_MODEL
 from db import init_db
 from seed import seed_all
 from rag.ingest_kbs import ingest_all_kbs
@@ -177,4 +177,4 @@ def health():
             status_code=503,
             content={"status": "misconfigured", "error": CONFIG_ERROR},
         )
-    return {"status": "ok", "version": "2.0.0"}
+    return {"status": "ok", "version": "2.0.0", "model": LLM_MODEL}
