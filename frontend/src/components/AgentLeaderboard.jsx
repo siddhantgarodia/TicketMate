@@ -1,13 +1,17 @@
 import { Trophy, Users } from "lucide-react";
 import { Avatar, CardHeader, EmptyState, ProgressBar, cx } from "../ui/primitives";
 import { TINT } from "../ui/chart";
+import { CardShell, ExpandButton } from "../ui/Expandable";
 import { ROLE } from "../ui/tokens";
 
-export default function AgentLeaderboard({ data }) {
+export default function AgentLeaderboard({ data, detail }) {
   const sorted = [...data].sort((a, b) => b.tickets_handled - a.tickets_handled);
   return (
-    <div className="card p-5 animate-fade-up">
-      <CardHeader title="Agents" description="Who reviewed what, how often the AI draft went out as written, and how much it was edited" icon={Trophy} tint={TINT.orange} />
+    <CardShell detail={detail} title="Agents" icon={Trophy} tint={TINT.orange} width={860} className="card p-5 animate-fade-up">
+      <CardHeader
+        title="Agents" description="Who reviewed what, how often the AI draft went out as written, and how much it was edited"
+        icon={Trophy} tint={TINT.orange} right={<ExpandButton className="-mr-1.5" />}
+      />
       {sorted.length === 0 ? (
         <EmptyState icon={Users} title="No reviews yet" className="py-10">No one has reviewed a ticket in this range.</EmptyState>
       ) : (
@@ -56,6 +60,6 @@ export default function AgentLeaderboard({ data }) {
           </table>
         </div>
       )}
-    </div>
+    </CardShell>
   );
 }

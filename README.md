@@ -129,23 +129,27 @@ SupportTriangle/
     │   ├── routes/
     │   │   ├── LoginPage.jsx   # Email/password login form
     │   │   ├── TicketsPage.jsx # Three-panel ticket triage UI
-    │   │   ├── AnalyticsPage.jsx# KPI cards + charts (senior/admin only)
+    │   │   ├── AnalyticsPage.jsx# KPI cards + charts; each card opens into a detail sheet (senior/admin only)
     │   │   ├── PersonasPage.jsx # Live persona editor (senior/admin only)
     │   │   └── UsersPage.jsx   # User management table (admin only)
     │   │
-    │   └── components/
-    │       ├── AppLayout.jsx       # Sidebar + main content wrapper
-    │       ├── Sidebar.jsx         # Nav links filtered by role
-    │       ├── ProtectedRoute.jsx  # Redirects unauthenticated / unauthorized users
-    │       ├── TicketQueue.jsx     # Scrollable ticket list with status/category badges
-    │       ├── TicketDetail.jsx    # Full ticket info panel
-    │       ├── DraftReviewPanel.jsx# AI draft with approve/edit/reject controls
-    │       ├── KBCitations.jsx     # Expandable KB source citations
-    │       ├── NewTicketModal.jsx  # Form to submit a new ticket
-    │       ├── KPICard.jsx         # Single metric card
-    │       ├── TimeSeriesChart.jsx # Recharts line chart (ticket volume)
-    │       ├── CategoryBarChart.jsx# Recharts bar chart (category + SLA breaches)
-    │       └── AgentLeaderboard.jsx# Table of agent performance metrics
+    │   ├── components/
+    │   │   ├── AppLayout.jsx       # Sidebar + main content wrapper
+    │   │   ├── Sidebar.jsx         # Nav links filtered by role
+    │   │   ├── ProtectedRoute.jsx  # Redirects unauthenticated / unauthorized users
+    │   │   ├── TicketQueue.jsx     # Scrollable ticket list with status/category badges
+    │   │   ├── TicketDetail.jsx    # Full ticket info panel
+    │   │   ├── DraftReviewPanel.jsx# AI draft with approve/edit/reject controls
+    │   │   ├── KBCitations.jsx     # Expandable KB source citations
+    │   │   ├── NewTicketModal.jsx  # Form to submit a new ticket
+    │   │   ├── KPICard.jsx         # Single metric card
+    │   │   ├── AnalyticsDetails.jsx# What each analytics card shows when opened
+    │   │   ├── TimeSeriesChart.jsx # Recharts line chart (ticket volume)
+    │   │   ├── CategoryBarChart.jsx# Recharts bar chart (category + SLA breaches)
+    │   │   └── AgentLeaderboard.jsx# Table of agent performance metrics
+    │   │
+    │   └── ui/
+    │       └── Expandable.jsx  # Card-to-sheet animation: Web Animations API with a spring easing
     └── package.json
 ```
 
@@ -203,7 +207,7 @@ Specialists are assigned a single category (`billing`, `technical`, or `refund`)
 | GET | `/users` | admin | List users |
 | POST | `/users` | admin | Create user |
 | PATCH | `/users/{id}` | admin | Toggle active / change role |
-| GET | `/analytics` | senior+ | KPIs, funnel, SLA by category, repeat-contact cohorts, refunds, time series, leaderboard |
+| GET | `/analytics` | senior+ | KPIs, funnel, SLA by category, repeat-contact cohorts, refunds, time series, leaderboard, and how triage confidence and edit distance are spread |
 | GET | `/experiments` | senior+ | A/B tests with per-variant results and the verdict |
 | POST | `/experiments` | senior+ | Start an A/B test of a persona prompt (one per category) |
 | POST | `/experiments/{id}/stop` | senior+ | Stop it; `promote_b` makes variant B the live prompt |
@@ -246,7 +250,7 @@ Specialists are assigned a single category (`billing`, `technical`, or `refund`)
 
 They are written for SQLite (`json_extract`, `julianday`) and tested against a hand-built database in `tests/test_analytics_sql.py`. The demo's 15 sample tickets are dated to the hour before the app starts, so turnaround times and the "this week" view mean something on a fresh deployment.
 
-**Edit distance** — when an agent edits a draft, the normalized Levenshtein ratio between the original draft and the final response is stored as a float (0.0 = no change, 1.0 = complete rewrite). This feeds into the analytics leaderboard.
+**Edit distance** — when an agent edits a draft, 1 minus the similarity ratio (Python's `difflib.SequenceMatcher`) between the original draft and the final response is stored as a float (0.0 = no change, 1.0 = complete rewrite). This feeds into the analytics leaderboard.
 
 ---
 

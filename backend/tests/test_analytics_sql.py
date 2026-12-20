@@ -85,3 +85,23 @@ def test_sql_sla_targets_match_config():
     sql = (analytics.SQL_DIR / "sla_by_category.sql").read_text(encoding="utf-8")
     assert {c: float(h) for c, h in re.findall(r"\('(\w+)', (\d+)\)", sql)} == \
         {c: float(h) for c, h in SLA_TARGETS_HOURS.items()}
+
+
+def test_distributions(session):
+    from db import FeedbackLogModel
+    def log(ticket, action, dist):
+        return FeedbackLogModel(ticket_id=ticket, user_id="u", category="billing", action=action, original_draft="d",
+                                ticket_message="m", edit_distance=dist, created_at=NOW)
+    session.add_all([log("T1", "approved", 0.0), log("T2", "edited", 0.1), log("T2", "edited", 0.7), log("T3", "rejected", None)])
+    session.commit()
+    d = analytics.compute_distributions(session, "week")
+    # Seven tickets in the week, every one classified at 0.9: all in the top bucket.
+    assert [b.count for b in d.confidence] == [0, 0, 0, 0, 0, 7]
+    assert d.confidence[-1].high == 1.0
+    assert {c.category: c.tickets for c in d.confidence_by_category} == {"billing": 3, "refund": 2, "other": 1, "technical": 1}
+    # Unchanged, light, moderate, heavy; the escalation has no edit distance and is left out.
+    assert [b.count for b in d.edit_distance] == [1, 1, 0, 1]
+
+
+def test_bucket_edges():
+    assert analytics._bucket_counts([0.0, 0.59, 0.6, 0.99, 1.0], analytics.CONFIDENCE_EDGES) == [1, 1, 1, 0, 0, 2]

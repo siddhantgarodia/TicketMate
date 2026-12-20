@@ -75,6 +75,25 @@ class RefundStats(BaseModel):
     avg_hours_to_decide: Optional[float] = None
 
 
+class Bucket(BaseModel):
+    low: float   # inclusive
+    high: float  # exclusive, except the last bucket, which includes 1.0; low == high means exactly that value
+    count: int
+
+
+class CategoryConfidence(BaseModel):
+    category: str
+    tickets: int
+    avg_confidence: float
+
+
+class Distributions(BaseModel):
+    confidence_threshold: float           # below this a ticket goes to a person without an AI draft
+    confidence: list[Bucket]              # tickets classified in the window, by classifier confidence
+    confidence_by_category: list[CategoryConfidence]
+    edit_distance: list[Bucket]           # sent drafts in the window, by how much the reviewer changed them
+
+
 class AnalyticsResponse(BaseModel):
     window: Literal["today", "week", "month", "all"]
     kpis: KPIBundle
@@ -85,3 +104,4 @@ class AnalyticsResponse(BaseModel):
     sla_by_category: list[SLACategory]
     repeat_contact: list[RepeatContactCohort]
     refunds: RefundStats
+    distributions: Distributions

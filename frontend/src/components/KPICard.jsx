@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 import { AnimatedNumber, cx } from "../ui/primitives";
+import { CardShell, ExpandButton } from "../ui/Expandable";
 
 // Status always comes as icon + words, never colour alone; the value stays in the text ink.
 const STATUS = {
@@ -7,6 +8,17 @@ const STATUS = {
   warn: { icon: AlertTriangle, className: "text-ios-orange" },
   bad: { icon: XCircle, className: "text-ios-red" },
 };
+
+// The tile's status line, also used at the top of its opened sheet.
+export function StatusText({ status }) {
+  const st = STATUS[status.tone];
+  return (
+    <span className="inline-flex items-center gap-1 font-medium text-zinc-700">
+      <st.icon className={cx("h-3.5 w-3.5", st.className)} strokeWidth={2.3} />
+      {status.label}
+    </span>
+  );
+}
 
 function Sparkline({ values }) {
   if (!values || values.length < 2) return null;
@@ -30,11 +42,20 @@ function Sparkline({ values }) {
 }
 
 // A tile in the manner of the Health app: a tinted symbol and title, then one large number with its unit.
-export default function KPICard({ label, value, decimals = 0, prefix = "", unit = "", sub, icon: Icon, tint = "text-ios-blue", status, spark, index = 0 }) {
-  const st = status && STATUS[status.tone];
+// With `detail`, the tile opens into a sheet that shows it.
+export default function KPICard({ label, value, decimals = 0, prefix = "", unit = "", sub, icon: Icon, tint = "text-ios-blue", status, spark, index = 0, detail }) {
   return (
-    <div className="card relative overflow-hidden p-4 animate-fade-up" style={{ animationDelay: `${index * 45}ms` }}>
-      <div className="flex items-center gap-1.5">
+    <CardShell
+      detail={detail}
+      title={label}
+      icon={Icon}
+      tint={{ icon: tint }}
+      width={720}
+      className="card relative overflow-hidden p-4 animate-fade-up"
+      style={{ animationDelay: `${index * 45}ms` }}
+    >
+      <ExpandButton className="absolute right-2 top-3" />
+      <div className="flex items-center gap-1.5 pr-6">
         {Icon && <Icon className={cx("h-4 w-4", tint)} strokeWidth={2.3} />}
         <p className="text-[13px] font-semibold text-zinc-700">{label}</p>
       </div>
@@ -48,15 +69,10 @@ export default function KPICard({ label, value, decimals = 0, prefix = "", unit 
         <Sparkline values={spark} />
       </div>
       <div className="mt-3 flex min-h-[16px] items-center gap-1.5 text-[12px] text-zinc-500">
-        {st && (
-          <span className="inline-flex items-center gap-1 font-medium text-zinc-700">
-            <st.icon className={cx("h-3.5 w-3.5", st.className)} strokeWidth={2.3} />
-            {status.label}
-          </span>
-        )}
-        {st && sub && <span className="text-zinc-300">·</span>}
+        {status && <StatusText status={status} />}
+        {status && sub && <span className="text-zinc-300">·</span>}
         {sub && <span className="truncate">{sub}</span>}
       </div>
-    </div>
+    </CardShell>
   );
 }

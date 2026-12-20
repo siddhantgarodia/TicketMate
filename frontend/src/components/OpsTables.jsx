@@ -3,6 +3,7 @@ import { format, parseISO } from "date-fns";
 import { CheckCircle2, CircleDollarSign, Repeat, Timer, AlertTriangle, Lock } from "lucide-react";
 import { AnimatedNumber, CardHeader, EmptyState, cx } from "../ui/primitives";
 import { TINT } from "../ui/chart";
+import { CardShell, ExpandButton } from "../ui/Expandable";
 import { CATEGORY } from "../ui/tokens";
 
 const Th = ({ children, right }) => (
@@ -22,10 +23,13 @@ function CategoryName({ category }) {
   );
 }
 
-export function SLATable({ data }) {
+export function SLATable({ data, detail }) {
   return (
-    <div className="card p-5 animate-fade-up">
-      <CardHeader title="SLA by category" description="Resolved tickets: hours from creation to resolution against each category's target" icon={Timer} tint={TINT.teal} />
+    <CardShell detail={detail} title="SLA by category" icon={Timer} tint={TINT.teal} width={820} className="card p-5 animate-fade-up">
+      <CardHeader
+        title="SLA by category" description="Resolved tickets: hours from creation to resolution against each category's target"
+        icon={Timer} tint={TINT.teal} right={<ExpandButton className="-mr-1.5" />}
+      />
       {data.length ? (
         <div className="mt-4 overflow-x-auto">
           <table className="w-full">
@@ -64,7 +68,7 @@ export function SLATable({ data }) {
       ) : (
         <EmptyState icon={Timer} title="Nothing resolved yet" className="py-10">No resolved tickets in this range.</EmptyState>
       )}
-    </div>
+    </CardShell>
   );
 }
 
@@ -72,14 +76,15 @@ const week = (d) => {
   try { return format(parseISO(d), "MMM d"); } catch { return d; }
 };
 
-export function RepeatContactTable({ data }) {
+export function RepeatContactTable({ data, detail }) {
   return (
-    <div className="card p-5 animate-fade-up">
+    <CardShell detail={detail} title="Repeat contact by weekly cohort" icon={Repeat} tint={TINT.pink} width={820} className="card p-5 animate-fade-up">
       <CardHeader
         title="Repeat contact by weekly cohort"
         description="Customers grouped by the week of their first ticket, and the share who wrote again. Recent weeks are still filling in."
         icon={Repeat}
         tint={TINT.pink}
+        right={<ExpandButton className="-mr-1.5" />}
       />
       {data.length ? (
         <div className="mt-4 overflow-x-auto">
@@ -102,11 +107,11 @@ export function RepeatContactTable({ data }) {
       ) : (
         <EmptyState icon={Repeat} title="No customers yet" className="py-10">No customers in this range.</EmptyState>
       )}
-    </div>
+    </CardShell>
   );
 }
 
-export function RefundsCard({ data }) {
+export function RefundsCard({ data, detail }) {
   const parts = [
     { label: "Approved", value: data.approved, color: "#34C759" },
     { label: "Awaiting a decision", value: data.pending, color: "#FF9500" },
@@ -114,8 +119,11 @@ export function RefundsCard({ data }) {
   ];
   const total = parts.reduce((n, p) => n + p.value, 0);
   return (
-    <div className="card flex flex-col p-5 animate-fade-up">
-      <CardHeader title="Refunds" description="Every amount comes from the refund rules. Nothing is paid until a person approves it." icon={CircleDollarSign} tint={TINT.green} />
+    <CardShell detail={detail} title="Refunds" icon={CircleDollarSign} tint={TINT.green} width={720} className="card flex flex-col p-5 animate-fade-up">
+      <CardHeader
+        title="Refunds" description="Every amount comes from the refund rules. Nothing is paid until a person approves it."
+        icon={CircleDollarSign} tint={TINT.green} right={<ExpandButton className="-mr-1.5" />}
+      />
 
       <div className="mt-4">
         <p className="text-[12px] text-zinc-500">Amount approved</p>
@@ -159,6 +167,6 @@ export function RefundsCard({ data }) {
           </dd>
         </div>
       </dl>
-    </div>
+    </CardShell>
   );
 }

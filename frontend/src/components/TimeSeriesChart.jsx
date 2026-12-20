@@ -37,18 +37,15 @@ export function toSeries(data) {
   return { points, daily };
 }
 
-export default function TimeSeriesChart({ data }) {
-  const { points, daily } = useMemo(() => toSeries(data), [data]);
-  const total = points.reduce((n, p) => n + p.count, 0);
-  const peak = points.reduce((m, p) => (p.count > m.count ? p : m), { count: 0 });
+// The area chart on its own, so the opened card can draw it larger.
+export function VolumeChart({ points, daily, height = 232, gradientId = "vol-fill" }) {
   const tickFmt = (t) => format(t, daily ? "MMM d" : points.length > 24 ? "MMM d HH:mm" : "HH:mm");
   const fullFmt = (t) => format(t, daily ? "EEE, MMM d" : "EEE, MMM d · HH:mm");
-
-  const chart = points.length ? (
-    <ResponsiveContainer width="100%" height={232}>
+  return (
+    <ResponsiveContainer width="100%" height={height}>
       <AreaChart data={points} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
         <defs>
-          <linearGradient id="vol-fill" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={CHART.accent} stopOpacity={0.22} />
             <stop offset="100%" stopColor={CHART.accent} stopOpacity={0.01} />
           </linearGradient>
@@ -65,13 +62,24 @@ export default function TimeSeriesChart({ data }) {
           animationDuration={150}
         />
         <Area
-          type="linear" dataKey="count" name="tickets" stroke={CHART.accent} strokeWidth={2} fill="url(#vol-fill)"
+          type="linear" dataKey="count" name="tickets" stroke={CHART.accent} strokeWidth={2} fill={`url(#${gradientId})`}
           strokeLinecap="round" strokeLinejoin="round" dot={false}
           activeDot={{ r: 4.5, fill: CHART.accent, stroke: "#fff", strokeWidth: 2 }}
           animationDuration={900} animationEasing="ease-out"
         />
       </AreaChart>
     </ResponsiveContainer>
+  );
+}
+
+export default function TimeSeriesChart({ data, detail }) {
+  const { points, daily } = useMemo(() => toSeries(data), [data]);
+  const total = points.reduce((n, p) => n + p.count, 0);
+  const peak = points.reduce((m, p) => (p.count > m.count ? p : m), { count: 0 });
+  const fullFmt = (t) => format(t, daily ? "EEE, MMM d" : "EEE, MMM d · HH:mm");
+
+  const chart = points.length ? (
+    <VolumeChart points={points} daily={daily} />
   ) : (
     <EmptyState icon={Activity} title="No tickets in this range" className="py-16" />
   );
@@ -82,6 +90,8 @@ export default function TimeSeriesChart({ data }) {
       description={`Tickets created per ${daily ? "day" : "hour"}`}
       icon={Activity}
       tint={TINT.blue}
+      detail={detail}
+      width={880}
       stat={
         points.length > 0 && (
           <div className="flex items-baseline gap-4">

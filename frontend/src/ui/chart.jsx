@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { BarChart3, Table2 } from "lucide-react";
 import { CardHeader, cx } from "./primitives";
+import { CardShell, ExpandButton } from "./Expandable";
 
 // Chart chrome shared by every chart: hairline grid, quiet axis ticks in Apple's secondary grey.
 export const CHART = {
@@ -57,36 +58,39 @@ export function DataTable({ head, rows, align }) {
   );
 }
 
-// A card that shows the chart by default and its table view on request.
-export function ChartCard({ title, description, icon, tint, legend, chart, table, className, stat }) {
+// A card that shows the chart by default and its table view on request, and opens into `detail` when given.
+export function ChartCard({ title, description, icon, tint, legend, chart, table, className, stat, detail, width = 820 }) {
   const [view, setView] = useState("chart");
   return (
-    <div className={cx("card flex flex-col p-5 animate-fade-up", className)}>
+    <CardShell detail={detail} title={title} icon={icon} tint={tint} width={width} className={cx("card flex flex-col p-5 animate-fade-up", className)}>
       <CardHeader
         title={title}
         description={description}
         icon={icon}
         tint={tint}
         right={
-          table && (
-            <div className="flex shrink-0 rounded-[8px] bg-[rgb(118_118_128/0.12)] p-[2px]" role="tablist" aria-label="View">
-              {[["chart", BarChart3, "Chart"], ["table", Table2, "Table"]].map(([v, Icon, label]) => (
-                <button
-                  key={v}
-                  role="tab"
-                  aria-selected={view === v}
-                  title={`${label} view`}
-                  onClick={() => setView(v)}
-                  className={cx(
-                    "inline-flex h-6 w-8 items-center justify-center rounded-[6px] transition-all duration-200",
-                    view === v ? "bg-white text-zinc-900 shadow-pill" : "text-zinc-500 hover:text-zinc-800",
-                  )}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                </button>
-              ))}
-            </div>
-          )
+          <div className="flex shrink-0 items-center gap-1.5">
+            {table && (
+              <div className="flex shrink-0 rounded-[8px] bg-[rgb(118_118_128/0.12)] p-[2px]" role="tablist" aria-label="View">
+                {[["chart", BarChart3, "Chart"], ["table", Table2, "Table"]].map(([v, Icon, label]) => (
+                  <button
+                    key={v}
+                    role="tab"
+                    aria-selected={view === v}
+                    title={`${label} view`}
+                    onClick={() => setView(v)}
+                    className={cx(
+                      "inline-flex h-6 w-8 items-center justify-center rounded-[6px] transition-all duration-200",
+                      view === v ? "bg-white text-zinc-900 shadow-pill" : "text-zinc-500 hover:text-zinc-800",
+                    )}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                  </button>
+                ))}
+              </div>
+            )}
+            <ExpandButton className="-mr-1.5" />
+          </div>
         }
       />
       {(stat || legend) && (
@@ -98,7 +102,7 @@ export function ChartCard({ title, description, icon, tint, legend, chart, table
       <div className="mt-4 flex-1">
         <div key={view} className="animate-fade-in">{view === "chart" ? chart : table}</div>
       </div>
-    </div>
+    </CardShell>
   );
 }
 

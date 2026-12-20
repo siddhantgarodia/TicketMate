@@ -3,10 +3,11 @@ import { Bot, Clock, Filter, Loader2, PenLine, ShieldAlert } from "lucide-react"
 import { CHART } from "../ui/chart";
 import { AnimatedNumber, CardHeader, ProgressBar } from "../ui/primitives";
 import { TINT } from "../ui/chart";
+import { CardShell, ExpandButton } from "../ui/Expandable";
 
 const pct = (n, d) => (d ? Math.round((100 * n) / d) : 0);
 
-export default function FunnelCard({ funnel }) {
+export default function FunnelCard({ funnel, detail }) {
   const steps = [
     { label: "Created", value: funnel.created },
     { label: "AI wrote a usable draft", value: funnel.ai_drafted },
@@ -22,8 +23,8 @@ export default function FunnelCard({ funnel }) {
   if (funnel.no_draft_yet) notes.push({ icon: Loader2, text: `${funnel.no_draft_yet} not drafted yet` });
 
   return (
-    <div className="card flex flex-col p-5 animate-fade-up">
-      <CardHeader title="Ticket funnel" description="From a new ticket to a reply sent without edits" icon={Filter} tint={TINT.indigo} />
+    <CardShell detail={detail} title="Ticket funnel" icon={Filter} tint={TINT.indigo} width={720} className="card flex flex-col p-5 animate-fade-up">
+      <CardHeader title="Ticket funnel" description="From a new ticket to a reply sent without edits" icon={Filter} tint={TINT.indigo} right={<ExpandButton className="-mr-1.5" />} />
 
       <div className="mt-4 flex items-baseline gap-2">
         <p className="font-display text-[28px] font-bold leading-none tracking-[-0.03em] text-zinc-900">
@@ -55,6 +56,6 @@ export default function FunnelCard({ funnel }) {
           </li>
         ))}
       </ul>
-    </div>
+    </CardShell>
   );
 }

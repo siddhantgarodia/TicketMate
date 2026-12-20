@@ -11,10 +11,10 @@ from typing import Literal
 from sqlalchemy import text
 
 from db import TicketModel, FeedbackLogModel, UserModel, get_session
-from config import SLA_TARGETS_HOURS
+from config import SLA_TARGETS_HOURS, CLASSIFICATION_MIN_CONFIDENCE
 from schemas.analytics import (
     KPIBundle, TimeSeriesPoint, CategoryBreakdown, AgentStats, AnalyticsResponse,
-    Funnel, SLACategory, RepeatContactCohort, RefundStats,
+    Funnel, SLACategory, RepeatContactCohort, RefundStats, Bucket, CategoryConfidence, Distributions,
 )
 
 SQL_DIR = Path(__file__).resolve().parent / "sql"
@@ -180,6 +180,62 @@ def compute_refunds(session, window: Window) -> RefundStats:
     return RefundStats(**run_sql(session, "refunds", _window_start(window))[0])
 
 
+CONFIDENCE_EDGES = [0.0, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
+EDIT_EDGES = [0.2, 0.5]  # after the "unchanged" bucket: light < 0.2 <= moderate < 0.5 <= heavy
+
+
+def _bucket_counts(values: list[float], edges: list[float]) -> list[int]:
+    counts = [0] * (len(edges) - 1)
+    for v in values:
+        for i in range(len(counts)):
+            last = i == len(counts) - 1
+            if edges[i] <= v < edges[i + 1] or (last and v == edges[-1]):
+                counts[i] += 1
+                break
+    return counts
+
+
+def compute_distributions(session, window: Window) -> Distributions:
+    """How classifier confidence and reviewer edits are spread, behind the two averages in the KPIs."""
+    start = _window_start(window)
+    by_cat = defaultdict(list)
+    confidences = []
+    for t in session.query(TicketModel).filter(TicketModel.created_at >= start).all():
+        if not t.classification_json:
+            continue
+        try:
+            cls = json.loads(t.classification_json)
+        except Exception:
+            continue
+        c = float(cls.get("confidence", 0.0) or 0.0)
+        confidences.append(c)
+        by_cat[cls.get("category", "other")].append(c)
+    conf_counts = _bucket_counts(confidences, CONFIDENCE_EDGES)
+
+    edits = [
+        f.edit_distance for f in
+        session.query(FeedbackLogModel).filter(FeedbackLogModel.created_at >= start).all()
+        if f.edit_distance is not None
+    ]
+    changed = [d for d in edits if d > 0]
+    edit_counts = [len(edits) - len(changed)] + _bucket_counts(changed, [0.0] + EDIT_EDGES + [1.0])
+    edit_bounds = [(0.0, 0.0), (0.0, EDIT_EDGES[0]), (EDIT_EDGES[0], EDIT_EDGES[1]), (EDIT_EDGES[1], 1.0)]
+
+    return Distributions(
+        confidence_threshold=CLASSIFICATION_MIN_CONFIDENCE,
+        confidence=[
+            Bucket(low=lo, high=hi, count=n)
+            for lo, hi, n in zip(CONFIDENCE_EDGES, CONFIDENCE_EDGES[1:], conf_counts)
+        ],
+        confidence_by_category=sorted(
+            (CategoryConfidence(category=c, tickets=len(v), avg_confidence=round(sum(v) / len(v), 3))
+             for c, v in by_cat.items()),
+            key=lambda r: -r.tickets,
+        ),
+        edit_distance=[Bucket(low=lo, high=hi, count=n) for (lo, hi), n in zip(edit_bounds, edit_counts)],
+    )
+
+
 def get_full_analytics(window: Window) -> AnalyticsResponse:
     session = get_session()
     try:
@@ -193,6 +249,7 @@ def get_full_analytics(window: Window) -> AnalyticsResponse:
             sla_by_category=compute_sla_by_category(session, window),
             repeat_contact=compute_repeat_contact(session, window),
             refunds=compute_refunds(session, window),
+            distributions=compute_distributions(session, window),
         )
     finally:
         session.close()
