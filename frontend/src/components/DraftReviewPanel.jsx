@@ -320,6 +320,20 @@ export default function DraftReviewPanel({ ticket, onAction, onNext }) {
           </div>
         )}
 
+        {/* Groundedness check: figures in the draft that appear in none of the sources the AI was given */}
+        {!isDecided && ticket.unsupported_claims?.length > 0 && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+            <strong>Check before sending:</strong>{' '}
+            {ticket.unsupported_claims.length === 1 ? 'this figure does' : 'these figures do'} not appear in any
+            source the AI was given: {ticket.unsupported_claims.map((c) => `"${c}"`).join(', ')}. Correct or remove it.
+          </div>
+        )}
+        {!isDecided && ticket.draft_rewritten && !ticket.unsupported_claims?.length && (
+          <p className="text-xs text-slate-400">
+            The AI rewrote its first draft once, because it stated figures that were not in the sources.
+          </p>
+        )}
+
         {/* Draft Response Editor */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">

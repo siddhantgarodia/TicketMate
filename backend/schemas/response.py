@@ -42,6 +42,8 @@ class DraftWithCitations(BaseModel):
     draft: DraftResponse
     citations: list[KBCitation]
     proposed_action: Optional[ProposedAction] = None
+    unsupported_claims: list[str] = Field(default_factory=list)  # figures the groundedness check could not find
+    rewritten: bool = False  # True when the first draft failed the check and was rewritten once
 
 
 class FeedbackRecord(BaseModel):

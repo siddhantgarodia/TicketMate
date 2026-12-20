@@ -34,10 +34,12 @@ def _row_to_ticket(t: TicketModel) -> Ticket:
         except Exception:
             pass
 
-    draft = None
+    draft, unsupported_claims, rewritten = None, [], False
     if t.draft_json:
         try:
-            draft = DraftResponse(**json.loads(t.draft_json))
+            stored = json.loads(t.draft_json)
+            unsupported_claims, rewritten = stored.pop("unsupported_claims", []), stored.pop("rewritten", False)
+            draft = DraftResponse(**stored)
         except Exception:
             pass
 
@@ -62,6 +64,8 @@ def _row_to_ticket(t: TicketModel) -> Ticket:
         status=t.status,
         classification=classification,
         draft=draft,
+        unsupported_claims=unsupported_claims,
+        draft_rewritten=rewritten,
         resolved_at=t.resolved_at,
         resolved_by_user_id=t.resolved_by_user_id,
         resolution_action=t.resolution_action,
@@ -125,7 +129,9 @@ def _process_ticket_background(ticket_id: str, delay: bool = True):
                 t.priority = classification.suggested_priority
 
         if draft_with_citations:
-            t.draft_json = json.dumps(draft_with_citations.draft.model_dump())
+            t.draft_json = json.dumps({**draft_with_citations.draft.model_dump(),
+                                       "unsupported_claims": draft_with_citations.unsupported_claims,
+                                       "rewritten": draft_with_citations.rewritten})
             t.citations_json = json.dumps([c.model_dump() for c in draft_with_citations.citations])
 
         for old in t.actions:  # a re-run replaces any proposal nobody has decided on yet

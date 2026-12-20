@@ -91,3 +91,18 @@ def test_seeded_ticket_is_processed_when_first_opened(client):
     assert seeded, "seed should leave tickets in 'new'"
     opened = client.get(f"/tickets/{seeded[0]['id']}", headers=h).json()
     assert opened["status"] == "draft_ready" and opened["classification"]["category"] == "refund"
+
+
+def test_an_invented_figure_reaches_the_reviewer(client, monkeypatch):
+    class InventsATimeline(FakeLLM):
+        def invoke(self, prompt):
+            PROMPTS.append(prompt)
+            return DraftResponse(response_text="Submitted for approval; it arrives within 2-3 business days [account].",
+                                 cited_chunk_ids=["account"], confidence=0.9, suggested_action="resolve")
+
+    monkeypatch.setattr(specialist, "_get_llm", lambda: InventsATimeline())
+    h = _login(client, "refund@supporttriangle.com", "refund123")
+    t = _new_ticket(client, h, "fatima@arabtech.ae")
+    assert "refund_timelines_c1" in PROMPTS[-1]                       # the rewrite saw the real timelines
+    assert (t["unsupported_claims"], t["draft_rewritten"]) == (["2-3 business days"], False)
+    assert client.get(f"/tickets/{t['id']}", headers=h).json()["unsupported_claims"] == ["2-3 business days"]

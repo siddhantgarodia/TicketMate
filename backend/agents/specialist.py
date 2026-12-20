@@ -8,6 +8,7 @@ from config import GROQ_API_KEY, LLM_MODEL, LLM_TEMPERATURE, RETRIEVAL_TOP_K
 from schemas.ticket import Ticket
 from schemas.response import DraftResponse, DraftWithCitations, KBCitation
 from rag.retriever import retrieve_kb_context
+from agents.groundedness import find_unsupported
 from db import PersonaModel, get_session
 
 logger = logging.getLogger(__name__)
@@ -22,6 +23,23 @@ _FALLBACK_DRAFT = DraftResponse(
     suggested_action="escalate",
     tone_notes="Auto-fallback — LLM call failed.",
 )
+
+# Appended to every persona, since personas can be edited in the app and this rule must always hold.
+_FIGURES_RULE = """
+
+FIGURES RULE (always applies): every amount, duration, timeline and percentage in your reply must appear in
+the KB CONTEXT above (account facts included) or in the customer's message. If the context does not give a
+figure the customer needs, say the team will confirm it. Never estimate one."""
+
+_REWRITE = """
+
+YOUR FIRST DRAFT:
+---
+{draft}
+---
+It states figures that appear nowhere in the KB CONTEXT or the customer's message: {claims}.
+Rewrite the reply. Keep everything that is supported; for each of those figures, use the figure the KB CONTEXT
+gives (with its [chunk_id]) or say the team will confirm it."""
 
 
 def _get_llm():
@@ -70,13 +88,21 @@ def draft_specialist_response(
     ticket: Ticket,
     few_shot_examples: list[dict],
     account_facts: str = "",
+    extra_queries: tuple[tuple[str, str], ...] = (),
 ) -> DraftWithCitations:
+    """extra_queries: (query, namespace) pairs whose top two chunks are added to the context, for facts the
+    reply will need that the customer's own wording may not retrieve (refund timelines when a refund is proposed)."""
     if category not in ("billing", "technical", "refund"):
         raise ValueError(f"Invalid category for specialist: {category}")
 
     chunks = retrieve_kb_context(query=ticket.message, namespace=category, top_k=RETRIEVAL_TOP_K)
     if not chunks:
         chunks = retrieve_kb_context(query=ticket.subject, namespace=category, top_k=RETRIEVAL_TOP_K)
+    chunks = [{**c, "namespace": category} for c in chunks]
+    for query, namespace in extra_queries:
+        seen = {c["chunk_id"] for c in chunks}
+        chunks += [{**c, "namespace": namespace} for c in retrieve_kb_context(query=query, namespace=namespace, top_k=2)
+                   if c["chunk_id"] not in seen]
 
     persona_template = _load_persona_prompt(category)
     kb_context = _format_kb_context(chunks)
@@ -88,7 +114,7 @@ def draft_specialist_response(
         customer_name=ticket.customer_name,
         subject=ticket.subject,
         message=ticket.message,
-    )
+    ) + _FIGURES_RULE
 
     llm = _get_llm().with_structured_output(DraftResponse)
 
@@ -103,16 +129,30 @@ def draft_specialist_response(
             logger.error(f"Specialist ({category}) failed after 2 attempts: {e}", exc_info=True)
             draft = _FALLBACK_DRAFT
 
+    # Groundedness check: figures the draft states must appear in what the model was given. One rewrite if not.
+    sources = [kb_context, ticket.subject, ticket.message]
+    unsupported = [] if draft is _FALLBACK_DRAFT else find_unsupported(draft.response_text, sources)
+    rewritten = False
+    if unsupported:
+        logger.info(f"Specialist ({category}): unsupported figures {unsupported}, asking for one rewrite")
+        try:
+            revised = llm.invoke(prompt + _REWRITE.format(draft=draft.response_text, claims="; ".join(unsupported)))
+            still = find_unsupported(revised.response_text, sources)
+            if len(still) < len(unsupported):
+                draft, unsupported, rewritten = revised, still, True
+        except Exception as e:
+            logger.warning(f"Specialist ({category}) rewrite failed, keeping the first draft: {e}")
+
     citations = [
         KBCitation(
             chunk_id=c["chunk_id"],
             content=c["content"],
             source_file=c["source_file"],
-            namespace=category,
+            namespace=c["namespace"],
         )
         for c in chunks
     ]
     if account_facts:
         citations.insert(0, KBCitation(chunk_id="account", content=account_facts,
                                        source_file="billing system (mock)", namespace=category))
-    return DraftWithCitations(draft=draft, citations=citations)
+    return DraftWithCitations(draft=draft, citations=citations, unsupported_claims=unsupported, rewritten=rewritten)

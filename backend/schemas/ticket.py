@@ -25,6 +25,8 @@ class Ticket(BaseModel):
     status: Status = "new"
     classification: Optional[TicketClassification] = None
     draft: Optional["DraftResponse"] = None
+    unsupported_claims: list[str] = Field(default_factory=list)
+    draft_rewritten: bool = False
     resolved_at: Optional[datetime] = None
     resolved_by_user_id: Optional[str] = None
     resolution_action: Optional[str] = None

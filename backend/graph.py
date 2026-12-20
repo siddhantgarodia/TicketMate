@@ -73,6 +73,14 @@ def account_tools_node(state: TriageState) -> TriageState:
     return state
 
 
+def _extra_queries(check) -> tuple[tuple[str, str], ...]:
+    """When a refund is proposed the reply must say when the money arrives, so fetch the timelines article
+    from the refund knowledge base even for billing tickets and even if the customer never asked."""
+    if check and check.moves_money:
+        return (("refund timelines by payment method business days card bank statement", "refund"),)
+    return ()
+
+
 def specialist_node_factory(category: str):
     def node(state: TriageState) -> TriageState:
         state["log"].append(f"Specialist ({category}): drafting...")
@@ -82,6 +90,7 @@ def specialist_node_factory(category: str):
                 ticket=state["ticket"],
                 few_shot_examples=state["few_shot_examples"],
                 account_facts=state.get("account_facts", ""),
+                extra_queries=_extra_queries(state.get("refund_check")),
             )
             check = state.get("refund_check")
             if check and check.moves_money:
