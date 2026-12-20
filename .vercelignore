@@ -6,3 +6,6 @@ __pycache__/
 *.py[cod]
 *.db
 *.sqlite
+backend/.venv/
+backend/tests/
+backend/evals/
