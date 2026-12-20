@@ -82,3 +82,12 @@ def test_unknown_customer_gets_no_refund_proposal(client):
     t = _new_ticket(client, h, "someone.new@example.com")
     assert t["proposed_action"] is None
     assert "Ask the customer for the email" in PROMPTS[-1]
+
+
+def test_seeded_ticket_is_processed_when_first_opened(client):
+    """On serverless there is no background worker: opening a seeded 'new' ticket runs the pipeline."""
+    h = _login(client, "senior@supporttriangle.com", "senior123")
+    seeded = [t for t in client.get("/tickets", headers=h).json() if t["status"] == "new"]
+    assert seeded, "seed should leave tickets in 'new'"
+    opened = client.get(f"/tickets/{seeded[0]['id']}", headers=h).json()
+    assert opened["status"] == "draft_ready" and opened["classification"]["category"] == "refund"

@@ -13,7 +13,7 @@ Ticket submitted
       │
       ▼
  Supervisor agent
- (Groq llama-3.3-70b)
+ (Groq gpt-oss-120b)
  Classifies → billing | technical | refund | other
       │
       ├─ confidence < 0.6 → Fallback (human review)
@@ -29,7 +29,7 @@ Ticket submitted
       │
       ▼
  Specialist agent
- (Groq llama-3.3-70b + RAG over KB + account facts + few-shot block)
+ (Groq gpt-oss-120b + RAG over KB + account facts + few-shot block)
  Produces: response_text, cited_chunk_ids, confidence, suggested_action
       │
       ▼
@@ -196,7 +196,7 @@ Specialists are assigned a single category (`billing`, `technical`, or `refund`)
 
 ## Key technical decisions
 
-**Groq + llama-3.3-70b-versatile** — used for both classification and specialist response drafting. Two LLM calls per ticket; a 5-second inter-call delay respects the free-tier rate limit (30 RPM).
+**Groq + `openai/gpt-oss-120b`** — used for both classification and specialist response drafting. Two LLM calls per ticket; a 5-second inter-call delay respects the free-tier rate limit (30 RPM).
 
 **LangGraph pipeline** — `supervisor → fetch_few_shot → account_tools → [route] → specialist/fallback → END`. State is a typed dict passed through each node. The graph is compiled once and reused.
 
@@ -232,7 +232,7 @@ Two labelled test sets live in `backend/evals/`, and `run_eval.py` writes every 
 | Knowledge-base retrieval (BM25), right article ranked first | own, 52 answerable tickets | 79% (MRR 0.88) |
 | Keyword-rules baseline classifier, accuracy | own, 62 | 90% |
 | Keyword-rules baseline classifier, accuracy | Bitext, 120 | 63% |
-| LLM classifier (llama-3.3-70b) | both | not run yet |
+| LLM classifier (gpt-oss-120b) | both | not run yet |
 
 What the numbers say:
 - The own set is too easy for rules: keywords written by the same person who wrote the tickets score 90%. On independently written messages the same rules fall to 63%, mostly on paraphrases ("restitution", "rebate", "bill"). That gap is what the LLM classifier has to justify.
@@ -308,7 +308,7 @@ All values are in [backend/config.py](backend/config.py).
 
 | Variable | Default | Description |
 |---|---|---|
-| `LLM_MODEL` | `llama-3.3-70b-versatile` | Groq model for classification and drafting |
+| `LLM_MODEL` | `openai/gpt-oss-120b` | Groq model for classification and drafting (env var). Groq retired `llama-3.3-70b-versatile` on 16 Aug 2026 |
 | `LLM_TEMPERATURE` | `0.2` | Lower = more deterministic responses |
 | `RETRIEVAL_TOP_K` | `5` | KB chunks injected into each specialist prompt |
 | `FEW_SHOT_TOP_K` | `3` | Past approved examples injected into each specialist prompt |

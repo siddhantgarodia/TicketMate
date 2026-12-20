@@ -9,7 +9,9 @@ load_dotenv()
 
 # LLM (Groq)
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
-LLM_MODEL = "llama-3.3-70b-versatile"
+# Groq shut down llama-3.3-70b-versatile on 16 Aug 2026; openai/gpt-oss-120b is its recommended replacement.
+# Override with the LLM_MODEL environment variable (e.g. in Vercel) without a code change.
+LLM_MODEL = os.getenv("LLM_MODEL", "openai/gpt-oss-120b").strip()
 LLM_TEMPERATURE = 0.2
 
 # RAG (BM25 — no vector DB or embedding model needed)

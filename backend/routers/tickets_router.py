@@ -227,6 +227,14 @@ def get_ticket(
         t = session.query(TicketModel).filter_by(id=ticket_id).first()
         if not t:
             raise HTTPException(status_code=404, detail="Ticket not found")
+        if SYNC_TICKET_PROCESSING and t.status == "new":
+            # Serverless (Vercel) has no background workers, so seeded tickets are processed the first time
+            # someone opens them. Marking them "processing" first stops a second request from running it again.
+            t.status = "processing"
+            session.commit()
+            _process_ticket_background(ticket_id, delay=False)
+            session.expire_all()
+            t = session.query(TicketModel).filter_by(id=ticket_id).first()
         return _row_to_ticket(t)
     finally:
         session.close()
