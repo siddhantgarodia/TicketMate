@@ -6,7 +6,7 @@ IMPORTANT: Generated passwords are logged at startup. Save them securely.
 import json
 import uuid
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from db import init_db, get_session, UserModel, PersonaModel, TicketModel
@@ -114,12 +114,17 @@ def seed_tickets(session):
         return
 
     tickets_data = json.loads(sample_path.read_text(encoding="utf-8"))
+    # The sample file is dated April 2026 (the mock billing system's date). Shift the tickets so the newest arrived
+    # an hour before startup, keeping their order and spacing: otherwise turnaround times and the "this week"
+    # analytics window are meaningless on a fresh demo. The refund rules use the billing system's own date.
+    stamps = [datetime.fromisoformat(t["created_at"]) for t in tickets_data if "created_at" in t]
+    shift = (datetime.utcnow() - timedelta(hours=1) - max(stamps)) if stamps else timedelta(0)
     created = 0
     for t in tickets_data:
         existing = session.query(TicketModel).filter_by(id=t["id"]).first()
         if existing:
             continue
-        created_at = datetime.fromisoformat(t["created_at"]) if "created_at" in t else datetime.utcnow()
+        created_at = datetime.fromisoformat(t["created_at"]) + shift if "created_at" in t else datetime.utcnow()
         session.add(TicketModel(
             id=t["id"],
             customer_name=t["customer_name"],

@@ -1,16 +1,23 @@
 """
 Analytics queries. Each function takes a time window and returns aggregated stats.
+The funnel, SLA, repeat-contact and refund numbers come from the SQL files in backend/sql/, run as written.
 """
 import json
+from pathlib import Path
 from datetime import datetime, timedelta
 from collections import defaultdict
 from typing import Literal
 
+from sqlalchemy import text
+
 from db import TicketModel, FeedbackLogModel, UserModel, get_session
 from config import SLA_TARGETS_HOURS
 from schemas.analytics import (
-    KPIBundle, TimeSeriesPoint, CategoryBreakdown, AgentStats, AnalyticsResponse
+    KPIBundle, TimeSeriesPoint, CategoryBreakdown, AgentStats, AnalyticsResponse,
+    Funnel, SLACategory, RepeatContactCohort, RefundStats,
 )
+
+SQL_DIR = Path(__file__).resolve().parent / "sql"
 
 Window = Literal["today", "week", "month", "all"]
 
@@ -148,6 +155,31 @@ def compute_agent_leaderboard(session, window: Window) -> list[AgentStats]:
     return leaderboard
 
 
+def run_sql(session, name: str, start: datetime) -> list[dict]:
+    """Run backend/sql/<name>.sql with :start bound to the window start (same text format SQLAlchemy stores)."""
+    sql = (SQL_DIR / f"{name}.sql").read_text(encoding="utf-8")
+    rows = session.execute(text(sql), {"start": start.strftime("%Y-%m-%d %H:%M:%S")}).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def compute_funnel(session, window: Window) -> Funnel:
+    row = run_sql(session, "funnel", _window_start(window))[0]
+    rate = 100.0 * row["sent_unchanged"] / row["created"] if row["created"] else 0.0
+    return Funnel(**row, automation_rate=round(rate, 1))
+
+
+def compute_sla_by_category(session, window: Window) -> list[SLACategory]:
+    return [SLACategory(**r) for r in run_sql(session, "sla_by_category", _window_start(window))]
+
+
+def compute_repeat_contact(session, window: Window) -> list[RepeatContactCohort]:
+    return [RepeatContactCohort(**r) for r in run_sql(session, "repeat_contact_cohorts", _window_start(window))]
+
+
+def compute_refunds(session, window: Window) -> RefundStats:
+    return RefundStats(**run_sql(session, "refunds", _window_start(window))[0])
+
+
 def get_full_analytics(window: Window) -> AnalyticsResponse:
     session = get_session()
     try:
@@ -157,6 +189,10 @@ def get_full_analytics(window: Window) -> AnalyticsResponse:
             time_series=compute_time_series(session, window),
             category_breakdown=compute_category_breakdown(session, window),
             agent_leaderboard=compute_agent_leaderboard(session, window),
+            funnel=compute_funnel(session, window),
+            sla_by_category=compute_sla_by_category(session, window),
+            repeat_contact=compute_repeat_contact(session, window),
+            refunds=compute_refunds(session, window),
         )
     finally:
         session.close()

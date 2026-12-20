@@ -59,10 +59,11 @@ SupportTriangle/
 ├── backend/                   # FastAPI Python backend
 │   ├── main.py                # App entry point, lifespan startup, CORS
 │   ├── config.py              # All constants: LLM model, SLA targets, JWT config
-│   ├── db.py                  # SQLAlchemy ORM — 5 tables
+│   ├── db.py                  # SQLAlchemy ORM — 6 tables
 │   ├── auth.py                # JWT issuance/validation, role guards
 │   ├── seed.py                # Idempotent seed: 5 users, 3 personas, 15 tickets
-│   ├── analytics.py           # TAT, SLA breach, approval rate, agent leaderboard
+│   ├── analytics.py           # TAT, SLA breach, approval rate, agent leaderboard; runs the SQL in sql/
+│   ├── sql/                   # funnel, SLA by category (median), repeat-contact cohorts, refunds
 │   ├── graph.py               # LangGraph pipeline (supervisor → specialist/fallback)
 │   ├── few_shot.py            # BM25 search over past approved replies for few-shot
 │   ├── evals/                 # labelled test sets, run_eval.py, and every run's results
@@ -196,7 +197,7 @@ Specialists are assigned a single category (`billing`, `technical`, or `refund`)
 | GET | `/users` | admin | List users |
 | POST | `/users` | admin | Create user |
 | PATCH | `/users/{id}` | admin | Toggle active / change role |
-| GET | `/analytics` | senior+ | KPIs, time series, category breakdown, leaderboard |
+| GET | `/analytics` | senior+ | KPIs, funnel, SLA by category, repeat-contact cohorts, refunds, time series, leaderboard |
 | GET | `/health` | — | Health check |
 
 ---
@@ -222,6 +223,17 @@ Specialists are assigned a single category (`billing`, `technical`, or `refund`)
 **Background processing** — ticket AI pipeline runs in a `threading.Thread(daemon=True)` so POST `/tickets` returns immediately. The frontend polls every 8 seconds until status becomes `draft_ready`.
 
 **JWT authentication** — tokens carry `user_id`, `role`, and `assigned_category`. Expiry is 8 hours. Role enforcement is done at the FastAPI dependency layer via `require_role()` factories.
+
+**Analytics in plain SQL** — the funnel, SLA, cohort and refund numbers on the analytics page come from the files in `backend/sql/`, run as written, so the query a reviewer reads is the one that produced the number:
+
+| File | Question it answers |
+|---|---|
+| `funnel.sql` | Of the tickets created, how many got a usable AI draft, were reviewed, and were sent unchanged? **Automation rate** = sent unchanged / created. |
+| `sla_by_category.sql` | Per category: resolved tickets, median and average hours to resolve, and breaches of the target (billing 4h, technical 8h, refund 24h). Median via `ROW_NUMBER()` over each category. |
+| `repeat_contact_cohorts.sql` | Customers grouped by the week of their first ticket: what share wrote again within 7 and 30 days? A high rate means first answers are not solving the problem. Uses `LEAD()` over each customer's tickets. |
+| `refunds.sql` | Refunds the rules proposed, approved, declined and pending; how many needed a senior agent; amount approved; hours to decide. |
+
+They are written for SQLite (`json_extract`, `julianday`) and tested against a hand-built database in `tests/test_analytics_sql.py`. The demo's 15 sample tickets are dated to the hour before the app starts, so turnaround times and the "this week" view mean something on a fresh deployment.
 
 **Edit distance** — when an agent edits a draft, the normalized Levenshtein ratio between the original draft and the final response is stored as a float (0.0 = no change, 1.0 = complete rewrite). This feeds into the analytics leaderboard.
 

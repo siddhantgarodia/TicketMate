@@ -106,3 +106,12 @@ def test_an_invented_figure_reaches_the_reviewer(client, monkeypatch):
     assert "refund_timelines_c1" in PROMPTS[-1]                       # the rewrite saw the real timelines
     assert (t["unsupported_claims"], t["draft_rewritten"]) == (["2-3 business days"], False)
     assert client.get(f"/tickets/{t['id']}", headers=h).json()["unsupported_claims"] == ["2-3 business days"]
+
+
+def test_analytics_includes_the_sql_sections(client):
+    h = _login(client, "senior@supporttriangle.com", "senior123")
+    r = client.get("/analytics", params={"window": "all"}, headers=h)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["funnel"]["created"] >= 1 and body["refunds"]["proposed"] >= 1
+    assert {"sla_by_category", "repeat_contact"} <= body.keys()

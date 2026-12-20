@@ -4,6 +4,8 @@ import KPICard from "../components/KPICard";
 import TimeSeriesChart from "../components/TimeSeriesChart";
 import CategoryBarChart from "../components/CategoryBarChart";
 import AgentLeaderboard from "../components/AgentLeaderboard";
+import FunnelCard from "../components/FunnelCard";
+import { SLATable, RepeatContactTable, RefundsCard } from "../components/OpsTables";
 
 const WINDOWS = ["today", "week", "month", "all"];
 
@@ -95,10 +97,21 @@ export default function AnalyticsPage() {
             />
           </div>
 
+          {/* Funnel and refunds (SQL in backend/sql/) */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+            <FunnelCard funnel={data.funnel} />
+            <RefundsCard data={data.refunds} />
+          </div>
+
           {/* Charts */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
             <TimeSeriesChart data={data.time_series} />
             <CategoryBarChart data={data.category_breakdown} />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+            <SLATable data={data.sla_by_category} />
+            <RepeatContactTable data={data.repeat_contact} />
           </div>
 
           {/* Leaderboard */}
