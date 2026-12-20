@@ -94,7 +94,7 @@ def seed_personas(session):
         existing = session.query(PersonaModel).filter_by(category=category).first()
         if existing:
             continue
-        template = path.read_text()
+        template = path.read_text(encoding="utf-8")
         session.add(PersonaModel(
             category=category,
             prompt_template=template,
@@ -113,7 +113,7 @@ def seed_tickets(session):
         logger.warning("sample_tickets.json not found — skipping tickets")
         return
 
-    tickets_data = json.loads(sample_path.read_text())
+    tickets_data = json.loads(sample_path.read_text(encoding="utf-8"))
     created = 0
     for t in tickets_data:
         existing = session.query(TicketModel).filter_by(id=t["id"]).first()

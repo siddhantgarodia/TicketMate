@@ -2,6 +2,8 @@
 
 An AI-powered customer support triage system. Incoming tickets are automatically classified, routed to a category-specific specialist agent, and a draft response is generated using RAG over a knowledge base and few-shot examples from past approved responses. Human agents review, approve, edit, or reject each draft before it is sent.
 
+For billing and refund tickets the pipeline also looks the customer up in a (mock) billing system and runs the refund policy as code. The LLM writes the reply; the refund amount comes from rules that cite the policy article they apply; and no money moves until a person approves it. Classification and retrieval are measured on a labelled test set, and the numbers are in [Evaluation](#evaluation).
+
 ---
 
 ## How it works
@@ -21,12 +23,18 @@ Ticket submitted
  (top-3 past approved responses for this category)
       │
       ▼
+ Account tools (no LLM)
+ Look up the customer by email; for billing/refund tickets run the refund rules
+ → facts block [account] + a proposed refund, if one applies
+      │
+      ▼
  Specialist agent
- (Groq llama-3.3-70b + RAG over KB + few-shot block)
+ (Groq llama-3.3-70b + RAG over KB + account facts + few-shot block)
  Produces: response_text, cited_chunk_ids, confidence, suggested_action
       │
       ▼
- Human agent reviews draft
+ Human agent reviews
+ Proposed refund → approve or decline first (over $200: senior agent or admin)
  Approve → sent as-is
  Edit    → modified draft sent, edit distance recorded
  Reject  → escalated for manual handling
@@ -51,10 +59,13 @@ SupportTriangle/
 │   ├── analytics.py           # TAT, SLA breach, approval rate, agent leaderboard
 │   ├── graph.py               # LangGraph pipeline (supervisor → specialist/fallback)
 │   ├── few_shot.py            # BM25 search over past approved replies for few-shot
+│   ├── evals/                 # labelled test sets, run_eval.py, and every run's results
+│   ├── tests/                 # pytest: refund rules and the approve-before-send flow
 │   │
 │   ├── agents/
 │   │   ├── supervisor.py      # Classifies ticket → category + confidence
 │   │   ├── specialist.py      # Unified specialist: loads persona from DB, calls Groq
+│   │   ├── tools.py           # Account lookup + refund rules (no LLM); proposes refunds for approval
 │   │   └── fallback.py        # Returns escalation draft when confidence is low
 │   │
 │   ├── rag/
@@ -83,6 +94,7 @@ SupportTriangle/
 │   │       └── refund_default.txt
 │   │
 │   ├── data/
+│   │   ├── accounts.json      # Mock billing system: 15 seeded customers + 5 demo accounts, one per refund rule
 │   │   ├── billing_kb/        # Markdown knowledge base files for billing
 │   │   ├── technical_kb/      # Markdown knowledge base files for technical
 │   │   ├── refund_kb/         # Markdown knowledge base files for refund
@@ -129,7 +141,7 @@ SupportTriangle/
 
 ## Database schema
 
-Five SQLite tables managed by SQLAlchemy:
+Six SQLite tables managed by SQLAlchemy:
 
 | Table | Purpose |
 |---|---|
@@ -137,7 +149,8 @@ Five SQLite tables managed by SQLAlchemy:
 | `tickets` | Incoming tickets with pipeline output and resolution state |
 | `feedback_log` | Every agent action (approve/edit/reject) with edit distance |
 | `personas` | Per-category prompt templates, editable at runtime |
-| `audit_log` | Immutable trail of logins, overrides, and persona edits |
+| `audit_log` | Immutable trail of logins, overrides, persona edits and refund decisions |
+| `account_actions` | Refunds and credits the rules proposed, with who approved or declined each and why |
 
 ---
 
@@ -165,7 +178,9 @@ Specialists are assigned a single category (`billing`, `technical`, or `refund`)
 | GET | `/tickets/{id}/citations` | specialist+ | KB sources used in draft |
 | POST | `/tickets/{id}/approve` | specialist+ | Approve draft as-is |
 | POST | `/tickets/{id}/edit` | specialist+ | Send edited draft |
-| POST | `/tickets/{id}/reject` | specialist+ | Reject draft for manual handling |
+| POST | `/tickets/{id}/reject` | specialist+ | Reject draft for manual handling (declines any pending refund) |
+| POST | `/tickets/{id}/refund/approve` | specialist+ (senior+ over $200) | Approve the proposed refund |
+| POST | `/tickets/{id}/refund/decline` | specialist+ | Decline the proposed refund, with a reason |
 | POST | `/tickets/{id}/requeue` | senior+ | Re-run AI pipeline on a failed ticket |
 | POST | `/tickets/requeue-errors` | senior+ | Bulk requeue all errored tickets |
 | GET | `/personas` | senior+ | List all persona templates |
@@ -183,11 +198,15 @@ Specialists are assigned a single category (`billing`, `technical`, or `refund`)
 
 **Groq + llama-3.3-70b-versatile** — used for both classification and specialist response drafting. Two LLM calls per ticket; a 5-second inter-call delay respects the free-tier rate limit (30 RPM).
 
-**LangGraph pipeline** — `supervisor → fetch_few_shot → [route] → specialist/fallback → END`. State is a typed dict passed through each node. The graph is compiled once and reused.
+**LangGraph pipeline** — `supervisor → fetch_few_shot → account_tools → [route] → specialist/fallback → END`. State is a typed dict passed through each node. The graph is compiled once and reused.
 
 **RAG with BM25 keyword retrieval** — knowledge base markdown files are chunked (about 300 words, 30-word overlap) and indexed in memory with BM25 (`rank-bm25`) at startup, one index per category (billing, technical, refund). The first version used ChromaDB with `sentence-transformers/all-MiniLM-L6-v2` embeddings; it was replaced by BM25 so the backend fits Vercel's serverless deployment without a vector database or an 80 MB embedding model.
 
 **Few-shot memory** — every approved or edited response is kept in `feedback_log`. At inference time BM25 finds the 3 past tickets in the same category most similar to the new one, and their final replies are added to the specialist prompt, so the system improves from agent edits without retraining.
+
+**Rules move money, the LLM writes words** — refund amounts are never generated by the model. `agents/tools.py` encodes the refund policy (14-day full refund, 14–30 day prorated refund, duplicate charges, overcharges after a downgrade, open chargebacks, promotional terms, outages over 24 hours) and returns a decision with the policy articles it used. The specialist is told the amount and that it is not issued yet; the reply cannot be sent until a person approves or declines the refund, and refunds over $200 need a senior agent. The rules are covered by unit tests, one per policy path.
+
+**Policy conflicts go to a person** — the knowledge base disagrees with itself in two places: annual plans 14–30 days after purchase (`refund_policy.md` says no refund, `partial_refunds.md` says prorated), and add-on packs between 10% and 50% used. The rules do not pick a side: they route the ticket to a person and name both articles, so the conflict gets fixed in the policy instead of being hidden by the model.
 
 **Persona-as-config** — prompt templates live in the `personas` database table, not in files. Senior users can edit them via the UI and the next LLM call uses the updated template with no restart required.
 
@@ -196,6 +215,30 @@ Specialists are assigned a single category (`billing`, `technical`, or `refund`)
 **JWT authentication** — tokens carry `user_id`, `role`, and `assigned_category`. Expiry is 8 hours. Role enforcement is done at the FastAPI dependency layer via `require_role()` factories.
 
 **Edit distance** — when an agent edits a draft, the normalized Levenshtein ratio between the original draft and the final response is stored as a float (0.0 = no change, 1.0 = complete rewrite). This feeds into the analytics leaderboard.
+
+---
+
+## Evaluation
+
+Two labelled test sets live in `backend/evals/`, and `run_eval.py` writes every run to `backend/evals/results/`.
+
+- `tickets.jsonl`: 62 tickets written for this project and labelled against the category definitions in `prompts/classify.txt`, with the knowledge-base article that answers each. 17 are tagged as hard cases: Hinglish, several issues in one ticket, a prompt-injection attempt, very short or angry messages.
+- `bitext_sample.jsonl`: 120 customer messages (30 per category) sampled from the public [Bitext customer-support dataset](https://huggingface.co/datasets/bitext/Bitext-customer-support-llm-chatbot-training-dataset) (CDLA-Sharing-1.0), with its intents mapped to our four categories. It was written by someone else, so it is the fairer test.
+
+**Results so far (20 Dec 2026)**
+
+| What | Test set | Result |
+|---|---|---|
+| Knowledge-base retrieval (BM25), right article ranked first | own, 52 answerable tickets | 79% (MRR 0.88) |
+| Keyword-rules baseline classifier, accuracy | own, 62 | 90% |
+| Keyword-rules baseline classifier, accuracy | Bitext, 120 | 63% |
+| LLM classifier (llama-3.3-70b) | both | not run yet |
+
+What the numbers say:
+- The own set is too easy for rules: keywords written by the same person who wrote the tickets score 90%. On independently written messages the same rules fall to 63%, mostly on paraphrases ("restitution", "rebate", "bill"). That gap is what the LLM classifier has to justify.
+- Each category's knowledge base is only 10 chunks, so retrieval Hit@5 (98%) flatters; the right article ranking first 79% of the time is the honest figure.
+- The one retrieval miss is structural: the refund-timing article (`refund_timelines.md`) lives in the billing knowledge base, so refund tickets asking "when will I see my money?" never retrieve it.
+- The first run found a crash: when two chunks tied on BM25 score, sorting compared the chunk dicts and raised `TypeError`, which silently sent 3 of the 52 routable tickets to the fallback draft. Fixed by sorting on the score alone.
 
 ---
 
@@ -211,17 +254,30 @@ Specialists are assigned a single category (`billing`, `technical`, or `refund`)
 
 ```bash
 cd backend
-python3 -m venv venv
-source venv/bin/activate
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 
-# Create .env
+# Create .env (never commit it). JWT_SECRET must be at least 32 characters.
 echo "GROQ_API_KEY=your_key_here" > .env
-echo "JWT_SECRET=change-this-in-production" >> .env
+echo "JWT_SECRET=$(python -c 'import secrets; print(secrets.token_hex(32))')" >> .env
 
 # Run (seeds DB and ingests KBs automatically on first start)
-uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
+uvicorn main:app --port 8000 --reload
 ```
+
+### Tests and evaluation
+
+```bash
+cd backend
+pip install -r requirements-dev.txt
+pytest                                                   # refund rules + the approve-before-send flow (no API key needed)
+python -m evals.run_eval retrieval                       # BM25 retrieval quality (no API key needed)
+python -m evals.run_eval classify --classifier keywords  # rules baseline (no API key needed)
+python -m evals.run_eval classify --set bitext           # the LLM classifier on the independent test set
+```
+
+To try every refund path in the UI, create a ticket from one of the demo customers in `backend/data/accounts.json`: `demo.annual@example.com` (policy conflict), `demo.addon@example.com` (policy conflict), `demo.chargeback@example.com` (no refund while a chargeback is open), `demo.promo@example.com` (promotional terms), `demo.outage@example.com` (service credit after an outage).
 
 ### Frontend
 

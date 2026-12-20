@@ -1,6 +1,68 @@
 import React, { useState, useEffect, useRef } from 'react'
 import KBCitations from './KBCitations.jsx'
-import { approveTicket, editSendTicket, rejectTicket } from '../api.js'
+import { approveTicket, editSendTicket, rejectTicket, approveRefund, declineRefund } from '../api.js'
+import { getUser } from '../auth.js'
+
+const errorText = (e) => e?.response?.data?.detail || e.message
+
+const DECISION_LABELS = {
+  full_refund: 'Full refund',
+  partial_refund: 'Partial refund',
+  service_credit: 'Service credit',
+}
+
+// A refund the rules proposed. Nothing is paid until a person approves it here.
+function RefundCard({ action, onApprove, onDecline, busy }) {
+  const [declining, setDeclining] = useState(false)
+  const [reason, setReason] = useState('')
+  const user = getUser()
+  const canApprove = !action.needs_manager || ['senior', 'admin'].includes(user?.role)
+  const pending = action.status === 'pending'
+  const tone = pending ? 'border-amber-300 bg-amber-50' : action.status === 'approved'
+    ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-slate-50'
+  return (
+    <div className={`rounded-xl border p-4 ${tone}`}>
+      <div className="flex items-center justify-between mb-1">
+        <span className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Proposed money action</span>
+        <span className="text-xs font-semibold capitalize text-slate-600">{action.status}</span>
+      </div>
+      <p className="text-lg font-bold text-slate-800">
+        {DECISION_LABELS[action.decision]}: ${action.amount.toFixed(2)}
+        {action.charge_id && <span className="ml-2 text-xs font-mono text-slate-500">{action.charge_id}</span>}
+      </p>
+      <p className="text-sm text-slate-700 mt-1 leading-relaxed">{action.summary}</p>
+      <p className="text-xs text-slate-500 mt-2">
+        Worked out by refund rules, not by the AI. Policy: {action.policy_refs.join(', ')}
+        {action.needs_manager && <span className="ml-1 font-semibold text-amber-700">· Over $200: senior agent or admin approves</span>}
+      </p>
+      {action.decline_reason && <p className="text-xs text-slate-500 mt-1">Declined: {action.decline_reason}</p>}
+      {pending && !declining && (
+        <div className="flex gap-2 mt-3">
+          <button onClick={onApprove} disabled={busy || !canApprove}
+            title={canApprove ? 'Approve this refund' : 'Refunds over $200 need a senior agent or admin'}
+            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400">
+            Approve refund
+          </button>
+          <button onClick={() => setDeclining(true)} disabled={busy}
+            className="px-3 py-1.5 rounded-lg text-sm font-semibold text-slate-700 border border-slate-300 hover:bg-white">
+            Decline
+          </button>
+        </div>
+      )}
+      {pending && declining && (
+        <div className="flex gap-2 mt-3">
+          <input value={reason} onChange={e => setReason(e.target.value)} placeholder="Reason for declining"
+            className="flex-1 rounded-lg border border-slate-300 px-2 py-1.5 text-sm" />
+          <button onClick={() => onDecline(reason)} disabled={busy || !reason.trim()}
+            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-700 text-white disabled:bg-slate-200 disabled:text-slate-400">
+            Decline
+          </button>
+          <button onClick={() => setDeclining(false)} className="text-sm text-slate-500 px-2">Cancel</button>
+        </div>
+      )}
+    </div>
+  )
+}
 
 const CATEGORY_STYLES = {
   billing: { bg: 'bg-blue-100', text: 'text-blue-700', border: 'border-blue-200' },
@@ -104,6 +166,22 @@ export default function DraftReviewPanel({ ticket, onAction, onNext }) {
   }, [ticket?.id, draft?.response_text])
 
   const isModified = draftText !== originalDraft && draftText.trim() !== ''
+  const action = ticket?.proposed_action
+  const refundPending = action?.status === 'pending'
+
+  async function handleRefund(approve, reason) {
+    setLoading(true)
+    try {
+      if (approve) await approveRefund(ticket.id)
+      else await declineRefund(ticket.id, reason)
+      showToast(approve ? 'Refund approved' : 'Refund declined: check the reply still fits', approve ? 'success' : 'info')
+      onAction(ticket.id, approve ? 'refund_approved' : 'refund_declined')
+    } catch (e) {
+      showToast(errorText(e), 'error')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const showToast = (message, type = 'success') => setToast({ message, type })
 
@@ -114,7 +192,7 @@ export default function DraftReviewPanel({ ticket, onAction, onNext }) {
       showToast('Response approved and sent!', 'success')
       onAction(ticket.id, 'approved')
     } catch (e) {
-      showToast(e.message, 'error')
+      showToast(errorText(e), 'error')
     } finally {
       setLoading(false)
     }
@@ -127,7 +205,7 @@ export default function DraftReviewPanel({ ticket, onAction, onNext }) {
       showToast('Edited response sent! This will improve future drafts.', 'success')
       onAction(ticket.id, 'edited_sent')
     } catch (e) {
-      showToast(e.message, 'error')
+      showToast(errorText(e), 'error')
     } finally {
       setLoading(false)
     }
@@ -140,7 +218,7 @@ export default function DraftReviewPanel({ ticket, onAction, onNext }) {
       showToast('Ticket escalated to human handling', 'info')
       onAction(ticket.id, 'rejected')
     } catch (e) {
-      showToast(e.message, 'error')
+      showToast(errorText(e), 'error')
     } finally {
       setLoading(false)
     }
@@ -214,6 +292,12 @@ export default function DraftReviewPanel({ ticket, onAction, onNext }) {
               </p>
             )}
           </div>
+        )}
+
+        {/* Proposed refund: decided before the reply goes out */}
+        {action && (
+          <RefundCard action={action} busy={loading}
+            onApprove={() => handleRefund(true)} onDecline={(reason) => handleRefund(false, reason)} />
         )}
 
         {/* KB Citations */}
@@ -296,10 +380,10 @@ export default function DraftReviewPanel({ ticket, onAction, onNext }) {
             {/* Approve */}
             <button
               onClick={handleApprove}
-              disabled={loading || isModified}
+              disabled={loading || isModified || refundPending}
               className={`
                 flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150
-                ${!isModified
+                ${!isModified && !refundPending
                   ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm hover:shadow'
                   : 'bg-slate-100 text-slate-400 cursor-not-allowed'
                 }
@@ -315,10 +399,10 @@ export default function DraftReviewPanel({ ticket, onAction, onNext }) {
             {/* Edit & Send */}
             <button
               onClick={handleEditSend}
-              disabled={loading || !isModified}
+              disabled={loading || !isModified || refundPending}
               className={`
                 flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150
-                ${isModified
+                ${isModified && !refundPending
                   ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm hover:shadow'
                   : 'bg-slate-100 text-slate-400 cursor-not-allowed'
                 }
@@ -347,7 +431,9 @@ export default function DraftReviewPanel({ ticket, onAction, onNext }) {
 
           {/* Helper text */}
           <p className="text-xs text-slate-400 text-center mt-2.5">
-            {isModified
+            {refundPending
+              ? 'Approve or decline the proposed refund first: the reply tells the customer what happens to their money'
+              : isModified
               ? 'Your edit will be saved as a few-shot example to improve future drafts'
               : 'Approve sends the original AI draft · Edit the text above to enable Edit & Send'}
           </p>

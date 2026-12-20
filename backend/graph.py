@@ -1,6 +1,6 @@
 """
 LangGraph multi-agent pipeline:
-  START → supervisor → fetch_few_shot → [router] → {billing|technical|refund|fallback} → END
+  START → supervisor → fetch_few_shot → account_tools → [router] → {billing|technical|refund|fallback} → END
 """
 from typing import Optional, TypedDict
 import logging
@@ -10,6 +10,8 @@ from schemas.response import DraftWithCitations
 from agents.supervisor import classify_ticket
 from agents.specialist import draft_specialist_response
 from agents.fallback import fallback_draft
+from agents.tools import RefundCheck, account_facts, check_refund, lookup_account
+from schemas.response import ProposedAction
 from few_shot import get_few_shot_examples
 from config import CLASSIFICATION_MIN_CONFIDENCE
 
@@ -21,6 +23,8 @@ class TriageState(TypedDict):
     classification: Optional[TicketClassification]
     few_shot_examples: list[dict]
     draft_with_citations: Optional[DraftWithCitations]
+    account_facts: str
+    refund_check: Optional[RefundCheck]
     log: list[str]
     error: Optional[str]
 
@@ -53,6 +57,22 @@ def fetch_few_shot_node(state: TriageState) -> TriageState:
     return state
 
 
+def account_tools_node(state: TriageState) -> TriageState:
+    """Look up the customer's account and, for billing and refund tickets, run the refund rules."""
+    cls = state.get("classification")
+    if not cls or cls.confidence < CLASSIFICATION_MIN_CONFIDENCE or cls.category == "other":
+        return state
+    acc = lookup_account(state["ticket"].customer_email)
+    check = None
+    if acc and cls.category in ("billing", "refund"):
+        check = check_refund(acc, mode="refund_request" if cls.category == "refund" else "billing_question")
+        state["log"].append(f"Refund rules: {check.decision}" + (f" {check.amount}" if check.amount else ""))
+    state["refund_check"] = check
+    state["account_facts"] = account_facts(acc, check)
+    state["log"].append("Account found" if acc else "No account for this email")
+    return state
+
+
 def specialist_node_factory(category: str):
     def node(state: TriageState) -> TriageState:
         state["log"].append(f"Specialist ({category}): drafting...")
@@ -61,7 +81,13 @@ def specialist_node_factory(category: str):
                 category=category,
                 ticket=state["ticket"],
                 few_shot_examples=state["few_shot_examples"],
+                account_facts=state.get("account_facts", ""),
             )
+            check = state.get("refund_check")
+            if check and check.moves_money:
+                state["draft_with_citations"].proposed_action = ProposedAction(
+                    decision=check.decision, amount=check.amount, charge_id=check.charge_id,
+                    summary=check.summary, policy_refs=check.policy_refs, needs_manager=check.needs_manager)
             state["log"].append("Draft ready")
         except Exception as e:
             state["error"] = f"Specialist failed: {e}"
@@ -99,9 +125,11 @@ def _build_graph():
     g.add_node("fallback", fallback_node)
 
     g.set_entry_point("supervisor")
+    g.add_node("account_tools", account_tools_node)
     g.add_edge("supervisor", "fetch_few_shot")
+    g.add_edge("fetch_few_shot", "account_tools")
     g.add_conditional_edges(
-        "fetch_few_shot",
+        "account_tools",
         route_to_specialist,
         {"billing": "billing", "technical": "technical", "refund": "refund", "fallback": "fallback"},
     )
@@ -120,6 +148,8 @@ def run_triage_pipeline(ticket: Ticket) -> tuple[Optional[TicketClassification],
         "classification": None,
         "few_shot_examples": [],
         "draft_with_citations": None,
+        "account_facts": "",
+        "refund_check": None,
         "log": [],
         "error": None,
     }

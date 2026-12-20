@@ -3,7 +3,7 @@ import TicketQueue from "../components/TicketQueue";
 import TicketDetail from "../components/TicketDetail";
 import DraftReviewPanel from "../components/DraftReviewPanel";
 import NewTicketModal from "../components/NewTicketModal";
-import { listTickets, getTicket } from "../api";
+import { listTickets, getTicket, getCitations } from "../api";
 import { getUser } from "../auth";
 
 export default function TicketsPage() {
@@ -32,11 +32,17 @@ export default function TicketsPage() {
     return () => clearInterval(interval);
   }, [fetchTickets]);
 
+  // The ticket endpoint does not include citations; fetch them alongside so the review panel can show them.
+  async function loadTicket(id) {
+    const [ticket, citations] = await Promise.all([getTicket(id), getCitations(id).catch(() => [])]);
+    return { ...ticket, citations };
+  }
+
   async function handleSelect(id) {
     setSelectedId(id);
     setDetailLoading(true);
     try {
-      const ticket = await getTicket(id);
+      const ticket = await loadTicket(id);
       setSelectedTicket(ticket);
     } catch (err) {
       console.error("Failed to fetch ticket:", err);
@@ -48,7 +54,7 @@ export default function TicketsPage() {
   async function handleAction() {
     await fetchTickets();
     if (selectedId) {
-      const refreshed = await getTicket(selectedId);
+      const refreshed = await loadTicket(selectedId);
       setSelectedTicket(refreshed);
     }
   }

@@ -20,9 +20,28 @@ class KBCitation(BaseModel):
     namespace: str
 
 
+class ProposedAction(BaseModel):
+    """A money movement the pipeline proposes. Rules compute it; a person approves it before it happens."""
+    decision: Literal["full_refund", "partial_refund", "service_credit"]
+    amount: float
+    currency: str = "USD"
+    charge_id: Optional[str] = None
+    summary: str
+    policy_refs: list[str] = Field(default_factory=list)
+    needs_manager: bool = False
+
+
+class ProposedActionOut(ProposedAction):
+    status: Literal["pending", "approved", "declined"]
+    decided_by_user_id: Optional[str] = None
+    decided_at: Optional[str] = None
+    decline_reason: Optional[str] = None
+
+
 class DraftWithCitations(BaseModel):
     draft: DraftResponse
     citations: list[KBCitation]
+    proposed_action: Optional[ProposedAction] = None
 
 
 class FeedbackRecord(BaseModel):

@@ -1,4 +1,5 @@
 import React from 'react'
+import { parseServerDate } from '../time.js'
 
 const PRIORITY_BADGE = {
   high: 'bg-red-100 text-red-700',
@@ -16,7 +17,7 @@ const STATUS_BADGE = {
 
 function formatDate(dateStr) {
   if (!dateStr) return 'Unknown'
-  return new Date(dateStr).toLocaleString('en-US', {
+  return parseServerDate(dateStr).toLocaleString('en-US', {
     month: 'short', day: 'numeric', year: 'numeric',
     hour: '2-digit', minute: '2-digit',
   })

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { listPersonas, updatePersona } from "../api";
+import { parseServerDate } from "../time.js";
 
 export default function PersonasPage() {
   const [personas, setPersonas] = useState([]);
@@ -73,7 +74,7 @@ export default function PersonasPage() {
               <div>
                 <h2 className="text-base font-semibold text-slate-800 capitalize">{p.category} Specialist</h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Version {p.version} · Last updated {new Date(p.updated_at).toLocaleString()}
+                  Version {p.version} · Last updated {parseServerDate(p.updated_at).toLocaleString()}
                 </p>
               </div>
               {editing === p.category ? (

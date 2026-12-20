@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { listUsers, createUser, updateUser } from "../api";
 import { getUser } from "../auth";
+import { parseServerDate } from "../time.js";
 
 const ROLE_STYLES = {
   admin: "bg-red-100 text-red-700",
@@ -80,7 +81,7 @@ export default function UsersPage() {
                   </td>
                   <td className="px-4 py-3 text-slate-500">{u.assigned_category || "—"}</td>
                   <td className="px-4 py-3 text-xs text-slate-500">
-                    {u.last_login_at ? new Date(u.last_login_at).toLocaleString() : "Never"}
+                    {u.last_login_at ? parseServerDate(u.last_login_at).toLocaleString() : "Never"}
                   </td>
                   <td className="px-4 py-3">
                     <span

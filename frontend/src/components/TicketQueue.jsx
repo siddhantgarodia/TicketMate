@@ -1,4 +1,5 @@
 import React from 'react'
+import { parseServerDate } from '../time.js'
 
 const CATEGORY_STYLES = {
   billing: { bg: 'bg-blue-100', text: 'text-blue-700', dot: 'bg-blue-400', label: 'Billing' },
@@ -24,7 +25,7 @@ const STATUS_STYLES = {
 
 function relativeTime(dateStr) {
   if (!dateStr) return ''
-  const diff = Date.now() - new Date(dateStr).getTime()
+  const diff = Date.now() - parseServerDate(dateStr).getTime()
   const mins = Math.floor(diff / 60000)
   if (mins < 1) return 'just now'
   if (mins < 60) return `${mins}m ago`

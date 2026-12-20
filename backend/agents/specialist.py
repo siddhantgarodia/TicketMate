@@ -69,6 +69,7 @@ def draft_specialist_response(
     category: str,
     ticket: Ticket,
     few_shot_examples: list[dict],
+    account_facts: str = "",
 ) -> DraftWithCitations:
     if category not in ("billing", "technical", "refund"):
         raise ValueError(f"Invalid category for specialist: {category}")
@@ -78,8 +79,11 @@ def draft_specialist_response(
         chunks = retrieve_kb_context(query=ticket.subject, namespace=category, top_k=RETRIEVAL_TOP_K)
 
     persona_template = _load_persona_prompt(category)
+    kb_context = _format_kb_context(chunks)
+    if account_facts:
+        kb_context = f"{account_facts}\n\n{kb_context}"
     prompt = persona_template.format(
-        kb_context=_format_kb_context(chunks),
+        kb_context=kb_context,
         few_shot_block=_format_few_shot_block(few_shot_examples),
         customer_name=ticket.customer_name,
         subject=ticket.subject,
@@ -108,4 +112,7 @@ def draft_specialist_response(
         )
         for c in chunks
     ]
+    if account_facts:
+        citations.insert(0, KBCitation(chunk_id="account", content=account_facts,
+                                       source_file="billing system (mock)", namespace=category))
     return DraftWithCitations(draft=draft, citations=citations)

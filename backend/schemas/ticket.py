@@ -28,6 +28,7 @@ class Ticket(BaseModel):
     resolved_at: Optional[datetime] = None
     resolved_by_user_id: Optional[str] = None
     resolution_action: Optional[str] = None
+    proposed_action: Optional["ProposedActionOut"] = None
 
 
 class TicketCreateRequest(BaseModel):
@@ -43,5 +44,9 @@ class TicketActionRequest(BaseModel):
     rejection_reason: Optional[str] = None
 
 
-from schemas.response import DraftResponse  # noqa: E402
+class RefundDecisionRequest(BaseModel):
+    reason: Optional[str] = Field(default=None, max_length=500)
+
+
+from schemas.response import DraftResponse, ProposedActionOut  # noqa: E402
 Ticket.model_rebuild()

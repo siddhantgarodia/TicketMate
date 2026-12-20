@@ -33,6 +33,9 @@ export const editSendTicket = (id, finalResponse) =>
   api.post(`/tickets/${id}/edit`, { final_response: finalResponse }).then((r) => r.data);
 export const rejectTicket = (id, reason = "") =>
   api.post(`/tickets/${id}/reject`, { rejection_reason: reason }).then((r) => r.data);
+export const approveRefund = (id) => api.post(`/tickets/${id}/refund/approve`).then((r) => r.data);
+export const declineRefund = (id, reason) =>
+  api.post(`/tickets/${id}/refund/decline`, { reason }).then((r) => r.data);
 export const getCitations = (id) => api.get(`/tickets/${id}/citations`).then((r) => r.data);
 export const getAnalytics = (window) => api.get("/analytics", { params: { window } }).then((r) => r.data);
 export const listPersonas = () => api.get("/personas").then((r) => r.data);

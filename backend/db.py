@@ -5,12 +5,13 @@ SQLite database via SQLAlchemy ORM. Five tables:
 - feedback_log: audit log of every approve/edit/reject (few-shot source)
 - personas:     per-category prompt templates, editable by Senior+ users
 - audit_log:    who did what when (login, override, persona edit, user create)
+- account_actions: refunds and credits the pipeline proposed, and the person's decision on each
 """
 from sqlalchemy import (
     Column, String, Float, DateTime, Text, Integer, Boolean,
     create_engine, ForeignKey
 )
-from sqlalchemy.orm import declarative_base, sessionmaker
+from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 from datetime import datetime
 from config import SQLITE_PATH
 
@@ -50,6 +51,8 @@ class TicketModel(Base):
     resolution_action = Column(String, nullable=True)  # "approved" | "edited" | "rejected"
     final_response = Column(Text, nullable=True)
 
+    actions = relationship("AccountActionModel", lazy="selectin", order_by="AccountActionModel.id")
+
 
 class FeedbackLogModel(Base):
     """Records every human action on a ticket draft. Source for few-shot retrieval."""
@@ -87,6 +90,26 @@ class AuditLogModel(Base):
     target_id = Column(String, nullable=True)
     metadata_json = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class AccountActionModel(Base):
+    """A refund or credit proposed by the rules in agents/tools.py. Nothing is paid until a person approves it."""
+    __tablename__ = "account_actions"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    ticket_id = Column(String, ForeignKey("tickets.id"), nullable=False, index=True)
+    decision = Column(String, nullable=False)  # "full_refund" | "partial_refund" | "service_credit"
+    amount = Column(Float, nullable=False)
+    currency = Column(String, default="USD")
+    charge_id = Column(String, nullable=True)
+    summary = Column(Text, nullable=False)
+    policy_refs_json = Column(Text, nullable=True)
+    needs_manager = Column(Boolean, default=False)
+    status = Column(String, default="pending")  # "pending" | "approved" | "declined"
+    proposed_at = Column(DateTime, default=datetime.utcnow)
+    decided_by_user_id = Column(String, ForeignKey("users.id"), nullable=True)
+    decided_at = Column(DateTime, nullable=True)
+    decline_reason = Column(Text, nullable=True)
 
 
 engine = create_engine(f"sqlite:///{SQLITE_PATH}", connect_args={"check_same_thread": False})

@@ -11,11 +11,11 @@ from difflib import SequenceMatcher
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from db import TicketModel, FeedbackLogModel, AuditLogModel, get_session
+from db import TicketModel, FeedbackLogModel, AuditLogModel, AccountActionModel, get_session
 from auth import get_current_user, require_specialist_or_above, require_senior_or_above
 from schemas.user import User
-from schemas.ticket import Ticket, TicketClassification, TicketCreateRequest, TicketActionRequest
-from schemas.response import DraftResponse, KBCitation, DraftWithCitations
+from schemas.ticket import Ticket, TicketClassification, TicketCreateRequest, TicketActionRequest, RefundDecisionRequest
+from schemas.response import DraftResponse, KBCitation, DraftWithCitations, ProposedActionOut
 from config import GROQ_INTER_CALL_DELAY_SEC, SYNC_TICKET_PROCESSING
 from graph import run_triage_pipeline
 from few_shot import store_feedback_embedding
@@ -41,6 +41,16 @@ def _row_to_ticket(t: TicketModel) -> Ticket:
         except Exception:
             pass
 
+    proposed_action = None
+    if t.actions:
+        a = t.actions[-1]
+        proposed_action = ProposedActionOut(
+            decision=a.decision, amount=a.amount, currency=a.currency, charge_id=a.charge_id, summary=a.summary,
+            policy_refs=json.loads(a.policy_refs_json or "[]"), needs_manager=a.needs_manager, status=a.status,
+            decided_by_user_id=a.decided_by_user_id, decided_at=a.decided_at.isoformat() if a.decided_at else None,
+            decline_reason=a.decline_reason,
+        )
+
     return Ticket(
         id=t.id,
         customer_name=t.customer_name,
@@ -55,7 +65,14 @@ def _row_to_ticket(t: TicketModel) -> Ticket:
         resolved_at=t.resolved_at,
         resolved_by_user_id=t.resolved_by_user_id,
         resolution_action=t.resolution_action,
+        proposed_action=proposed_action,
     )
+
+
+def _require_no_pending_refund(t: TicketModel):
+    """The reply tells the customer what happens to their money, so the money decision comes first."""
+    if any(a.status == "pending" for a in t.actions):
+        raise HTTPException(status_code=409, detail="Approve or decline the proposed refund before sending the reply.")
 
 
 def _escape_like(value: str) -> str:
@@ -110,6 +127,17 @@ def _process_ticket_background(ticket_id: str, delay: bool = True):
         if draft_with_citations:
             t.draft_json = json.dumps(draft_with_citations.draft.model_dump())
             t.citations_json = json.dumps([c.model_dump() for c in draft_with_citations.citations])
+
+        for old in t.actions:  # a re-run replaces any proposal nobody has decided on yet
+            if old.status == "pending":
+                session.delete(old)
+        pa = draft_with_citations.proposed_action if draft_with_citations else None
+        if pa:
+            session.add(AccountActionModel(
+                ticket_id=t.id, decision=pa.decision, amount=pa.amount, currency=pa.currency,
+                charge_id=pa.charge_id, summary=pa.summary, policy_refs_json=json.dumps(pa.policy_refs),
+                needs_manager=pa.needs_manager,
+            ))
 
         session.commit()
         logger.info(f"Pipeline completed for {ticket_id}")
@@ -233,6 +261,7 @@ def approve_ticket(
             raise HTTPException(status_code=404, detail="Ticket not found")
         if t.status != "draft_ready":
             raise HTTPException(status_code=400, detail=f"Ticket is not in draft_ready state (current: {t.status})")
+        _require_no_pending_refund(t)
 
         original_draft = ""
         if t.draft_json:
@@ -298,6 +327,7 @@ def edit_ticket(
             raise HTTPException(status_code=404, detail="Ticket not found")
         if t.status != "draft_ready":
             raise HTTPException(status_code=400, detail=f"Ticket is not in draft_ready state (current: {t.status})")
+        _require_no_pending_refund(t)
         if not body.final_response:
             raise HTTPException(status_code=400, detail="final_response is required for edit")
 
@@ -376,6 +406,10 @@ def reject_ticket(
                 pass
 
         t.status = "rejected"
+        for a in t.actions:
+            if a.status == "pending":
+                a.status, a.decided_by_user_id, a.decided_at = "declined", current_user.id, datetime.utcnow()
+                a.decline_reason = "Draft rejected and escalated"
         t.resolved_at = datetime.utcnow()
         t.resolved_by_user_id = current_user.id
         t.resolution_action = "rejected"
@@ -409,6 +443,45 @@ def reject_ticket(
         return _row_to_ticket(t)
     finally:
         session.close()
+
+
+def _decide_refund(ticket_id: str, approve: bool, reason: Optional[str], user: User) -> Ticket:
+    session = get_session()
+    try:
+        t = session.query(TicketModel).filter_by(id=ticket_id).first()
+        if not t:
+            raise HTTPException(status_code=404, detail="Ticket not found")
+        pending = [a for a in t.actions if a.status == "pending"]
+        if not pending:
+            raise HTTPException(status_code=400, detail="This ticket has no refund waiting for a decision")
+        a = pending[-1]
+        if a.needs_manager and user.role not in ("senior", "admin"):
+            raise HTTPException(status_code=403, detail="Refunds over $200 need a senior agent or admin to approve")
+        if not approve and not (reason or "").strip():
+            raise HTTPException(status_code=422, detail="Give a reason for declining the refund")
+        a.status = "approved" if approve else "declined"
+        a.decided_by_user_id, a.decided_at = user.id, datetime.utcnow()
+        a.decline_reason = None if approve else reason.strip()
+        session.add(AuditLogModel(
+            user_id=user.id, action="refund_approved" if approve else "refund_declined", target_type="ticket",
+            target_id=ticket_id, metadata_json=json.dumps({"amount": a.amount, "charge_id": a.charge_id,
+                                                           "decision": a.decision, "reason": a.decline_reason}),
+        ))
+        session.commit()
+        return _row_to_ticket(t)
+    finally:
+        session.close()
+
+
+@router.post("/{ticket_id}/refund/approve", response_model=Ticket)
+def approve_refund(ticket_id: str, current_user: User = Depends(require_specialist_or_above)):
+    """Approve the refund the rules proposed. In this demo that records the decision; no real payment is made."""
+    return _decide_refund(ticket_id, True, None, current_user)
+
+
+@router.post("/{ticket_id}/refund/decline", response_model=Ticket)
+def decline_refund(ticket_id: str, body: RefundDecisionRequest, current_user: User = Depends(require_specialist_or_above)):
+    return _decide_refund(ticket_id, False, body.reason, current_user)
 
 
 @router.post("/{ticket_id}/requeue", response_model=Ticket)

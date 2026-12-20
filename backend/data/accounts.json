@@ -1,0 +1,486 @@
+{
+ "_note": "Mock billing system for the demo. All customers are fictional; amounts in USD. The mock system's clock is frozen at as_of (the date of the seeded tickets), so refund rules give the same answer whenever the demo runs.",
+ "as_of": "2026-04-22",
+ "accounts": {
+  "priya.sharma@techcorp.in": {
+   "name": "Priya Sharma",
+   "plan": "Pro",
+   "cycle": "monthly",
+   "price": 99,
+   "customer_since": "2025-08-01",
+   "payment_method": "Visa ending 4242",
+   "charges": [
+    {
+     "id": "ch_1001",
+     "date": "2026-03-01",
+     "amount": 99,
+     "type": "subscription",
+     "period": "2026-03",
+     "status": "settled"
+    },
+    {
+     "id": "ch_1002",
+     "date": "2026-04-01",
+     "amount": 99,
+     "type": "subscription",
+     "period": "2026-04",
+     "status": "settled"
+    },
+    {
+     "id": "ch_1003",
+     "date": "2026-04-15",
+     "amount": 99,
+     "type": "subscription",
+     "period": "2026-04",
+     "status": "settled"
+    }
+   ]
+  },
+  "i.martin@consultancy.fr": {
+   "name": "Isabelle Martin",
+   "plan": "Pro",
+   "cycle": "monthly",
+   "price": 99,
+   "customer_since": "2026-04-19",
+   "payment_method": "Mastercard ending 8812",
+   "charges": [
+    {
+     "id": "ch_2001",
+     "date": "2026-04-19",
+     "amount": 99,
+     "type": "subscription",
+     "period": "2026-04",
+     "status": "settled"
+    }
+   ]
+  },
+  "david.kim@ecomm.kr": {
+   "name": "David Kim",
+   "plan": "Pro",
+   "cycle": "monthly",
+   "price": 99,
+   "customer_since": "2025-12-02",
+   "payment_method": "Visa ending 1290",
+   "cancelled_on": "2026-04-22",
+   "charges": [
+    {
+     "id": "ch_3001",
+     "date": "2026-03-02",
+     "amount": 99,
+     "type": "subscription",
+     "period": "2026-03",
+     "status": "settled"
+    },
+    {
+     "id": "ch_3002",
+     "date": "2026-04-02",
+     "amount": 99,
+     "type": "subscription",
+     "period": "2026-04",
+     "status": "settled"
+    }
+   ]
+  },
+  "fatima@arabtech.ae": {
+   "name": "Fatima Al-Rashid",
+   "plan": "Pro",
+   "cycle": "annual",
+   "price": 948,
+   "customer_since": "2025-04-21",
+   "payment_method": "Visa ending 7731",
+   "last_login": "2026-02-18",
+   "charges": [
+    {
+     "id": "ch_4001",
+     "date": "2025-04-21",
+     "amount": 948,
+     "type": "subscription",
+     "period": "2025-04/2026-04",
+     "status": "settled"
+    },
+    {
+     "id": "ch_4002",
+     "date": "2026-04-21",
+     "amount": 948,
+     "type": "subscription",
+     "period": "2026-04/2027-04",
+     "status": "settled",
+     "renewal": true
+    }
+   ]
+  },
+  "jwhitfield@bank-corp.com": {
+   "name": "James Whitfield",
+   "plan": "Starter",
+   "cycle": "monthly",
+   "price": 29,
+   "customer_since": "2024-06-10",
+   "payment_method": "Amex ending 3005",
+   "plan_changes": [
+    {
+     "requested": "2026-03-11",
+     "from": "Business (legacy)",
+     "to": "Starter",
+     "effective": "2026-04-10",
+     "price_before": 299,
+     "price_after": 29
+    }
+   ],
+   "charges": [
+    {
+     "id": "ch_5001",
+     "date": "2026-03-10",
+     "amount": 299,
+     "type": "subscription",
+     "period": "2026-03",
+     "status": "settled"
+    },
+    {
+     "id": "ch_5002",
+     "date": "2026-04-10",
+     "amount": 299,
+     "type": "subscription",
+     "period": "2026-04",
+     "status": "settled"
+    }
+   ]
+  },
+  "ngozi@startup-ng.com": {
+   "name": "Ngozi Adeyemi",
+   "plan": "Starter",
+   "cycle": "monthly",
+   "price": 29,
+   "customer_since": "2025-10-01",
+   "payment_method": "Visa ending 6618",
+   "plan_changes": [
+    {
+     "requested": "2026-03-14",
+     "from": "Pro",
+     "to": "Starter",
+     "effective": "2026-04-01",
+     "price_before": 99,
+     "price_after": 29
+    }
+   ],
+   "charges": [
+    {
+     "id": "ch_6001",
+     "date": "2026-03-01",
+     "amount": 99,
+     "type": "subscription",
+     "period": "2026-03",
+     "status": "settled"
+    },
+    {
+     "id": "ch_6002",
+     "date": "2026-04-01",
+     "amount": 99,
+     "type": "subscription",
+     "period": "2026-04",
+     "status": "settled"
+    }
+   ]
+  },
+  "sofia@globalretail.mx": {
+   "name": "Sofia Hernandez",
+   "plan": "Pro",
+   "cycle": "monthly",
+   "price": 99,
+   "customer_since": "2025-05-01",
+   "payment_method": "Mastercard ending 4410",
+   "tax_exemption": {
+    "certificate_uploaded": "2026-04-21",
+    "status": "under review",
+    "tax_charged_since": "2026-02-01",
+    "tax_amount": 84
+   },
+   "charges": [
+    {
+     "id": "ch_7001",
+     "date": "2026-02-01",
+     "amount": 127,
+     "type": "subscription",
+     "period": "2026-02",
+     "status": "settled",
+     "tax": 28
+    },
+    {
+     "id": "ch_7002",
+     "date": "2026-03-01",
+     "amount": 127,
+     "type": "subscription",
+     "period": "2026-03",
+     "status": "settled",
+     "tax": 28
+    },
+    {
+     "id": "ch_7003",
+     "date": "2026-04-01",
+     "amount": 127,
+     "type": "subscription",
+     "period": "2026-04",
+     "status": "settled",
+     "tax": 28
+    }
+   ]
+  },
+  "yuki.t@startup.jp": {
+   "name": "Yuki Tanaka",
+   "plan": "Starter",
+   "cycle": "monthly",
+   "price": 29,
+   "customer_since": "2026-01-01",
+   "payment_method": "JCB ending 0042",
+   "charges": [
+    {
+     "id": "ch_8001",
+     "date": "2026-04-01",
+     "amount": 29,
+     "type": "subscription",
+     "period": "2026-04",
+     "status": "settled"
+    }
+   ]
+  },
+  "m.webb@enterprise.com": {
+   "name": "Marcus Webb",
+   "plan": "Enterprise",
+   "cycle": "annual",
+   "price": 24000,
+   "customer_since": "2024-01-15",
+   "payment_method": "Wire transfer",
+   "charges": [
+    {
+     "id": "ch_9001",
+     "date": "2026-01-15",
+     "amount": 24000,
+     "type": "subscription",
+     "period": "2026-01/2027-01",
+     "status": "settled"
+    }
+   ]
+  },
+  "arjun@devtools.io": {
+   "name": "Arjun Patel",
+   "plan": "Pro",
+   "cycle": "monthly",
+   "price": 99,
+   "customer_since": "2025-02-01",
+   "payment_method": "Visa ending 5521",
+   "account_status": "suspended",
+   "status_note": "Suspended automatically at 2026-04-22 09:40 UTC by a security rule (unusual login locations). Billing is current; no failed payments.",
+   "charges": [
+    {
+     "id": "ch_1101",
+     "date": "2026-04-01",
+     "amount": 99,
+     "type": "subscription",
+     "period": "2026-04",
+     "status": "settled"
+    }
+   ]
+  },
+  "emma.r@fintech.co.uk": {
+   "name": "Emma Richardson",
+   "plan": "Pro",
+   "cycle": "monthly",
+   "price": 99,
+   "customer_since": "2025-07-01",
+   "payment_method": "Visa ending 9034",
+   "charges": [
+    {
+     "id": "ch_1201",
+     "date": "2026-04-01",
+     "amount": 99,
+     "type": "subscription",
+     "period": "2026-04",
+     "status": "settled"
+    }
+   ]
+  },
+  "liam@saas-agency.ie": {
+   "name": "Liam O'Connor",
+   "plan": "Starter",
+   "cycle": "monthly",
+   "price": 29,
+   "customer_since": "2025-09-15",
+   "payment_method": "Visa ending 3377",
+   "charges": [
+    {
+     "id": "ch_1301",
+     "date": "2026-04-15",
+     "amount": 29,
+     "type": "subscription",
+     "period": "2026-04",
+     "status": "settled"
+    }
+   ]
+  },
+  "chen.wei@logistics-ai.cn": {
+   "name": "Chen Wei",
+   "plan": "Pro",
+   "cycle": "monthly",
+   "price": 99,
+   "customer_since": "2025-03-01",
+   "payment_method": "UnionPay ending 6201",
+   "charges": [
+    {
+     "id": "ch_1401",
+     "date": "2026-04-01",
+     "amount": 99,
+     "type": "subscription",
+     "period": "2026-04",
+     "status": "settled"
+    }
+   ]
+  },
+  "anika.j@nordic-tech.se": {
+   "name": "Anika Johansson",
+   "plan": "Pro",
+   "cycle": "monthly",
+   "price": 99,
+   "customer_since": "2024-11-01",
+   "payment_method": "SEPA Direct Debit",
+   "charges": [
+    {
+     "id": "ch_1501",
+     "date": "2026-04-01",
+     "amount": 99,
+     "type": "subscription",
+     "period": "2026-04",
+     "status": "settled"
+    }
+   ]
+  },
+  "r.esposito@design-studio.it": {
+   "name": "Roberto Esposito",
+   "plan": "Starter",
+   "cycle": "monthly",
+   "price": 29,
+   "customer_since": "2025-06-01",
+   "payment_method": "PayPal",
+   "charges": [
+    {
+     "id": "ch_1601",
+     "date": "2026-04-01",
+     "amount": 29,
+     "type": "subscription",
+     "period": "2026-04",
+     "status": "settled"
+    }
+   ]
+  },
+  "demo.annual@example.com": {
+   "name": "Demo: annual plan, day 21",
+   "plan": "Pro",
+   "cycle": "annual",
+   "price": 948,
+   "customer_since": "2026-04-01",
+   "payment_method": "Visa ending 0001",
+   "charges": [
+    {
+     "id": "ch_d101",
+     "date": "2026-04-01",
+     "amount": 948,
+     "type": "subscription",
+     "period": "2026-04/2027-04",
+     "status": "settled"
+    }
+   ]
+  },
+  "demo.addon@example.com": {
+   "name": "Demo: API pack 30% used",
+   "plan": "Pro",
+   "cycle": "monthly",
+   "price": 99,
+   "customer_since": "2025-01-01",
+   "payment_method": "Visa ending 0002",
+   "charges": [
+    {
+     "id": "ch_d201",
+     "date": "2026-04-01",
+     "amount": 99,
+     "type": "subscription",
+     "period": "2026-04",
+     "status": "settled"
+    },
+    {
+     "id": "ch_d202",
+     "date": "2026-04-10",
+     "amount": 50,
+     "type": "addon",
+     "period": null,
+     "status": "settled",
+     "description": "100K API call pack",
+     "used_pct": 30
+    }
+   ]
+  },
+  "demo.chargeback@example.com": {
+   "name": "Demo: chargeback open",
+   "plan": "Pro",
+   "cycle": "monthly",
+   "price": 99,
+   "customer_since": "2025-01-01",
+   "payment_method": "Visa ending 0003",
+   "open_chargeback": {
+    "charge_id": "ch_d301",
+    "opened": "2026-04-12"
+   },
+   "charges": [
+    {
+     "id": "ch_d301",
+     "date": "2026-04-01",
+     "amount": 99,
+     "type": "subscription",
+     "period": "2026-04",
+     "status": "settled"
+    }
+   ]
+  },
+  "demo.promo@example.com": {
+   "name": "Demo: no-refund promo",
+   "plan": "Pro",
+   "cycle": "monthly",
+   "price": 49,
+   "customer_since": "2026-04-15",
+   "payment_method": "Visa ending 0004",
+   "charges": [
+    {
+     "id": "ch_d401",
+     "date": "2026-04-15",
+     "amount": 49,
+     "type": "subscription",
+     "period": "2026-04",
+     "status": "settled",
+     "promo": "Spring deal, no refunds"
+    }
+   ]
+  },
+  "demo.outage@example.com": {
+   "name": "Demo: outage, 52 days",
+   "plan": "Pro",
+   "cycle": "monthly",
+   "price": 99,
+   "customer_since": "2025-01-01",
+   "payment_method": "Visa ending 0005",
+   "outages": [
+    {
+     "start": "2026-03-10",
+     "hours": 30,
+     "incident": "INC-2207"
+    }
+   ],
+   "charges": [
+    {
+     "id": "ch_d501",
+     "date": "2026-03-01",
+     "amount": 99,
+     "type": "subscription",
+     "period": "2026-03",
+     "status": "settled"
+    }
+   ]
+  }
+ }
+}
