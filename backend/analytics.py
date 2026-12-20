@@ -108,7 +108,8 @@ def compute_category_breakdown(session, window: Window) -> list[CategoryBreakdow
     tickets = session.query(TicketModel).filter(TicketModel.created_at >= start).all()
     by_cat = defaultdict(lambda: {"count": 0, "breach_count": 0})
     for t in tickets:
-        category = "other"
+        # A ticket the classifier hasn't seen yet is "unclassified", not "other": "other" is a real answer.
+        category = "unclassified"
         if t.classification_json:
             try:
                 cls = json.loads(t.classification_json)
@@ -156,9 +157,13 @@ def compute_agent_leaderboard(session, window: Window) -> list[AgentStats]:
 
 
 def run_sql(session, name: str, start: datetime) -> list[dict]:
-    """Run backend/sql/<name>.sql with :start bound to the window start (same text format SQLAlchemy stores)."""
-    sql = (SQL_DIR / f"{name}.sql").read_text(encoding="utf-8")
-    rows = session.execute(text(sql), {"start": start.strftime("%Y-%m-%d %H:%M:%S")}).mappings().all()
+    """Run backend/sql/<name>.sql (backend/sql/postgres/<name>.sql on Postgres) with :start bound to the window start:
+    a timestamp on Postgres, on SQLite the same text format SQLAlchemy stores."""
+    if session.get_bind().dialect.name == "postgresql":
+        sql, start_param = (SQL_DIR / "postgres" / f"{name}.sql").read_text(encoding="utf-8"), start
+    else:
+        sql, start_param = (SQL_DIR / f"{name}.sql").read_text(encoding="utf-8"), start.strftime("%Y-%m-%d %H:%M:%S")
+    rows = session.execute(text(sql), {"start": start_param}).mappings().all()
     return [dict(r) for r in rows]
 
 

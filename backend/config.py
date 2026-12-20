@@ -37,10 +37,19 @@ RETRIEVAL_TOP_K = 5
 FEW_SHOT_TOP_K = 3
 CLASSIFICATION_MIN_CONFIDENCE = 0.6
 
-# Persistence — use /tmp on Vercel (writable), local dir otherwise
+# Persistence. DATABASE_URL (Postgres, e.g. Neon) is one database shared by every serverless instance. Without it the
+# app uses SQLite: a file next to the code locally, /tmp on Vercel, where each instance then has its own copy and
+# state splits between them (a ticket approved on one instance is still waiting on another).
 _IS_VERCEL = bool(os.environ.get("VERCEL"))
 _db_dir = "/tmp" if _IS_VERCEL else str(BASE_DIR)
 SQLITE_PATH = os.environ.get("SQLITE_PATH", str(Path(_db_dir) / "support_triage.db"))
+DATABASE_URL = (os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL") or "").strip()
+
+# Demo data. SEED_HISTORY adds 30 days of resolved sample tickets (seed_history.py) so the analytics have something
+# to show on a fresh database. With a shared database the demo would otherwise fill up with visitors' changes, so it
+# is wiped and reseeded at sign-in once it is DEMO_RESET_HOURS old (0 = never; default 24 on Vercel with Postgres).
+SEED_HISTORY = os.environ.get("SEED_HISTORY", "1") != "0"
+DEMO_RESET_HOURS = float(os.environ.get("DEMO_RESET_HOURS", "24" if (_IS_VERCEL and DATABASE_URL) else "0"))
 
 # Auth
 JWT_SECRET = os.getenv("JWT_SECRET", "").strip()

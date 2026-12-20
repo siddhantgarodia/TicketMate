@@ -1,17 +1,19 @@
 """
-The SQL in backend/sql/ against a small hand-built database whose answers can be checked by hand.
+The SQL in backend/sql/ against a small hand-built database whose answers can be checked by hand: on SQLite, and on
+Postgres (backend/sql/postgres/) when TEST_DATABASE_URL names a throwaway Postgres database.
 """
 import json
+import os
 import re
 from datetime import datetime, timedelta
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 import analytics
 from config import SLA_TARGETS_HOURS
-from db import AccountActionModel, Base, TicketModel
+from db import AccountActionModel, Base, TicketModel, UserModel
 
 NOW = datetime.utcnow()
 
@@ -27,11 +29,29 @@ def _ticket(i, email, category, created_h_ago, resolved_after_h=None, action=Non
     )
 
 
-@pytest.fixture()
-def session():
-    engine = create_engine("sqlite://")
+def make_engine(dialect: str):
+    """An empty database: in-memory SQLite, or a scratch schema in the TEST_DATABASE_URL Postgres database."""
+    if dialect == "sqlite":
+        return create_engine("sqlite://")
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("TEST_DATABASE_URL not set")
+    url = url.replace("postgresql://", "postgresql+psycopg://", 1)
+    # A lock timeout, so a transaction some earlier test left open fails this one instead of hanging the run.
+    options = "-c lock_timeout=10s -c statement_timeout=60s"
+    with create_engine(url, connect_args={"options": options}).begin() as conn:
+        conn.execute(text("DROP SCHEMA IF EXISTS analytics_test CASCADE"))
+        conn.execute(text("CREATE SCHEMA analytics_test"))
+    return create_engine(url, connect_args={"options": options + " -c search_path=analytics_test"})
+
+
+@pytest.fixture(params=["sqlite", "postgres"])
+def session(request):
+    engine = make_engine(request.param)
     Base.metadata.create_all(engine)
     s = sessionmaker(bind=engine)()
+    s.add(UserModel(id="u", email="u@x.com", full_name="U", password_hash="x", role="specialist"))
+    s.flush()
     s.add_all([
         _ticket(1, "a@x.com", "billing", 50, resolved_after_h=2, action="approved"),
         _ticket(2, "b@x.com", "billing", 40, resolved_after_h=6, action="edited"),     # breach (4h target)
@@ -51,6 +71,7 @@ def session():
     s.commit()
     yield s
     s.close()
+    engine.dispose()
 
 
 def test_funnel_and_automation_rate(session):
@@ -81,8 +102,9 @@ def test_refunds(session):
     assert r.avg_hours_to_decide == pytest.approx(2.0, abs=0.01)
 
 
-def test_sql_sla_targets_match_config():
-    sql = (analytics.SQL_DIR / "sla_by_category.sql").read_text(encoding="utf-8")
+@pytest.mark.parametrize("path", ["sla_by_category.sql", "postgres/sla_by_category.sql"])
+def test_sql_sla_targets_match_config(path):
+    sql = (analytics.SQL_DIR / path).read_text(encoding="utf-8")
     assert {c: float(h) for c, h in re.findall(r"\('(\w+)', (\d+)\)", sql)} == \
         {c: float(h) for c, h in SLA_TARGETS_HOURS.items()}
 
@@ -105,3 +127,13 @@ def test_distributions(session):
 
 def test_bucket_edges():
     assert analytics._bucket_counts([0.0, 0.59, 0.6, 0.99, 1.0], analytics.CONFIDENCE_EDGES) == [1, 1, 1, 0, 0, 2]
+
+
+def test_untriaged_tickets_are_not_counted_as_other(session):
+    t = _ticket(9, "h@x.com", "billing", 2, draft=False)
+    t.classification_json = None
+    session.add(t)
+    session.commit()
+    counts = {c.category: c.count for c in analytics.compute_category_breakdown(session, "week")}
+    assert counts["unclassified"] == 1
+    assert counts["other"] == 1  # ticket 6, which the classifier really filed as "other"

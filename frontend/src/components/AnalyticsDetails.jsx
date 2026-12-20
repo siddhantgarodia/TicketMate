@@ -14,7 +14,7 @@ import { CATEGORY, ROLE } from "../ui/tokens";
 
 // ---------- helpers ----------
 
-const cat = (c) => CATEGORY[c] || CATEGORY.other;
+const cat = (c) => (c === "unclassified" ? { ...CATEGORY.unclassified, label: "Not triaged yet" } : CATEGORY[c] || CATEGORY.other);
 const role = (r) => (ROLE[r] || ROLE.specialist).label;
 const share = (n, d) => (d ? (100 * n) / d : 0);
 const pct = (n, d) => `${Math.round(share(n, d))}%`;
@@ -49,8 +49,8 @@ function Hero({ value, unit, caption, status }) {
   return (
     <div>
       <p className="font-display leading-none text-zinc-900">
-        <span className="tabular text-[46px] font-bold tracking-[-0.04em]">{value}</span>
-        {unit && <span className="ml-1 text-[22px] font-semibold tracking-[-0.02em] text-zinc-400">{unit}</span>}
+        <span className={cx("tabular text-[46px] font-bold tracking-[-0.04em]", value === "–" && "text-zinc-300")}>{value}</span>
+        {unit && value !== "–" && <span className="ml-1 text-[22px] font-semibold tracking-[-0.02em] text-zinc-400">{unit}</span>}
       </p>
       {(status || caption) && (
         <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-zinc-500">
@@ -362,7 +362,7 @@ export function TurnaroundDetail({ data }) {
   return (
     <>
       <Hero
-        value={k.avg_tat_hours.toFixed(1)}
+        value={resolved ? k.avg_tat_hours.toFixed(1) : "–"}
         unit="h"
         caption={resolved ? `average over ${plural(resolved, "resolved ticket")} of ${num(k.total_tickets)} created` : "nothing resolved in this range yet"}
       />
@@ -392,15 +392,21 @@ export function BreachesDetail({ data, status }) {
   const resolved = total(sla, "resolved");
   return (
     <>
-      <Hero value={num(k.sla_breach_count)} status={status} caption={`of ${plural(resolved, "resolved ticket")} went over target`} />
-      <Stats
-        className="mt-6"
-        items={[
-          { label: "Resolved", value: num(resolved) },
-          { label: "Within target", value: num(resolved - k.sla_breach_count) },
-          { label: "Over target", value: num(k.sla_breach_count) },
-        ]}
+      <Hero
+        value={resolved ? num(k.sla_breach_count) : "–"}
+        status={status}
+        caption={resolved ? `of ${plural(resolved, "resolved ticket")} went over target` : "nothing resolved in this range yet"}
       />
+      {resolved > 0 && (
+        <Stats
+          className="mt-6"
+          items={[
+            { label: "Resolved", value: num(resolved) },
+            { label: "Within target", value: num(resolved - k.sla_breach_count) },
+            { label: "Over target", value: num(k.sla_breach_count) },
+          ]}
+        />
+      )}
       <Section title="By category" caption="Share of resolved tickets that took longer than the category's target">
         {sla.length ? (
           <BarList
@@ -430,7 +436,7 @@ export function DraftedDetail({ data, status }) {
   return (
     <>
       <Hero
-        value={k.draft_approval_rate.toFixed(1)}
+        value={decisions ? k.draft_approval_rate.toFixed(1) : "–"}
         unit="%"
         status={status}
         caption={decisions ? `of ${plural(decisions, "reviewer decision")} sent the AI draft as written` : "no reviewer decisions in this range yet"}
@@ -489,7 +495,7 @@ export function ConfidenceDetail({ data }) {
   return (
     <>
       <Hero
-        value={(k.avg_classification_confidence * 100).toFixed(1)}
+        value={classified || (!d && k.avg_classification_confidence) ? (k.avg_classification_confidence * 100).toFixed(1) : "–"}
         unit="%"
         caption={classified ? `average over ${plural(classified, "classified ticket")}` : "how sure the classifier was"}
       />
@@ -544,7 +550,11 @@ export function EditDetail({ data, status }) {
   const agents = [...data.agent_leaderboard].sort((a, b) => a.avg_edit_distance - b.avg_edit_distance);
   return (
     <>
-      <Hero value={k.avg_edit_distance.toFixed(3)} status={status} caption={sent ? `average over ${plural(sent, "sent draft")}` : "0 = sent as written, 1 = rewritten"} />
+      <Hero
+        value={sent || (!d && k.avg_edit_distance) ? k.avg_edit_distance.toFixed(3) : "–"}
+        status={status}
+        caption={sent ? `average over ${plural(sent, "sent draft")}` : "no drafts sent in this range yet"}
+      />
       {d && sent > 0 && (
         <Section title="How much reviewers changed" caption="Drafts sent in this range, by edit distance">
           <Columns bars={d.edit_distance.map((b, i) => ({ key: i, label: editLabel(b), value: b.count, color: CHART.accent }))} />

@@ -6,10 +6,12 @@ import uuid
 import threading
 import time
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from difflib import SequenceMatcher
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
+
+from sqlalchemy import or_
 
 from db import TicketModel, FeedbackLogModel, AuditLogModel, AccountActionModel, get_session
 from auth import get_current_user, require_specialist_or_above, require_senior_or_above
@@ -23,6 +25,9 @@ from security import validate_ticket_input
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
 logger = logging.getLogger(__name__)
+
+
+STUCK_AFTER = timedelta(minutes=3)  # a pipeline run takes seconds; one "processing" this long has died
 
 
 def _row_to_ticket(t: TicketModel) -> Ticket:
@@ -200,6 +205,7 @@ def create_ticket(
             message=body.message,
             priority=body.priority,
             status="processing",
+            processing_started_at=datetime.utcnow(),
             created_at=datetime.utcnow(),
         )
         session.add(row)
@@ -233,12 +239,25 @@ def get_ticket(
         t = session.query(TicketModel).filter_by(id=ticket_id).first()
         if not t:
             raise HTTPException(status_code=404, detail="Ticket not found")
-        if SYNC_TICKET_PROCESSING and t.status == "new":
+        stuck = t.status == "processing" and (t.processing_started_at is None
+                                              or t.processing_started_at < datetime.utcnow() - STUCK_AFTER)
+        if SYNC_TICKET_PROCESSING and (t.status == "new" or stuck):
             # Serverless (Vercel) has no background workers, so seeded tickets are processed the first time
-            # someone opens them. Marking them "processing" first stops a second request from running it again.
-            t.status = "processing"
+            # someone opens them. Several instances share the database, so the ticket is claimed with one
+            # conditional UPDATE: only the request that moves it to "processing" runs the pipeline, and the others
+            # return it as "processing". A run that died part-way (the instance was stopped) is claimed again.
+            q = session.query(TicketModel).filter(TicketModel.id == ticket_id)
+            if t.status == "new":
+                q = q.filter(TicketModel.status == "new")
+            else:
+                q = q.filter(TicketModel.status == "processing",
+                             or_(TicketModel.processing_started_at.is_(None),
+                                 TicketModel.processing_started_at < datetime.utcnow() - STUCK_AFTER))
+            claimed = q.update({"status": "processing", "processing_started_at": datetime.utcnow()},
+                               synchronize_session=False)
             session.commit()
-            _process_ticket_background(ticket_id, delay=False)
+            if claimed:
+                _process_ticket_background(ticket_id, delay=False)
             session.expire_all()
             t = session.query(TicketModel).filter_by(id=ticket_id).first()
         return _row_to_ticket(t)
@@ -509,7 +528,7 @@ def requeue_ticket(
         t = session.query(TicketModel).filter_by(id=ticket_id).first()
         if not t:
             raise HTTPException(status_code=404, detail="Ticket not found")
-        t.status = "processing"
+        t.status, t.processing_started_at = "processing", datetime.utcnow()
         session.commit()
         if SYNC_TICKET_PROCESSING:
             _process_ticket_background(ticket_id, delay=False)
@@ -535,7 +554,7 @@ def requeue_all_errors(
     try:
         errored = session.query(TicketModel).filter(TicketModel.status == "error").all()
         for t in errored:
-            t.status = "processing"
+            t.status, t.processing_started_at = "processing", datetime.utcnow()
         session.commit()
         for t in errored:
             if SYNC_TICKET_PROCESSING:

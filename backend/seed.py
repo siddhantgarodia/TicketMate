@@ -1,7 +1,8 @@
 """
-Idempotent seed script. Safe to run multiple times.
-Creates: 5 users with random passwords, 3 personas, 15 tickets.
-IMPORTANT: Generated passwords are logged at startup. Save them securely.
+Idempotent seed script. Safe to run multiple times, and from several serverless instances at once: on Postgres the
+work runs under an advisory lock, so only one instance seeds.
+Creates: 5 demo users (fixed demo passwords), 3 personas, 15 open tickets for the AI to triage when they're opened,
+and (SEED_HISTORY) 30 days of resolved sample tickets for the analytics (seed_history.py).
 """
 import json
 import uuid
@@ -9,8 +10,13 @@ import logging
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from db import init_db, get_session, UserModel, PersonaModel, TicketModel
+from db import (
+    init_db, get_session, exclusive, UserModel, PersonaModel, TicketModel, FeedbackLogModel, AuditLogModel,
+    AccountActionModel, ExperimentModel, ExperimentAssignmentModel,
+)
 from auth import hash_password
+from config import SEED_HISTORY, DEMO_RESET_HOURS
+from seed_history import seed_history, HISTORY_PREFIX
 
 logger = logging.getLogger(__name__)
 BASE_DIR = Path(__file__).resolve().parent
@@ -140,16 +146,62 @@ def seed_tickets(session):
     logger.info(f"Seed tickets: {created} created, {len(tickets_data) - created} already existed")
 
 
+SEED_MARK = "demo_seed"  # audit_log action recording when the demo data was (re)seeded
+
+
+def _seed(session):
+    seed_users(session)
+    seed_personas(session)
+    seed_tickets(session)
+    if SEED_HISTORY and not session.query(TicketModel).filter(TicketModel.id.like(f"{HISTORY_PREFIX}%")).first():
+        logger.info(f"Seed history: {seed_history(session)} resolved sample tickets")
+    if not session.query(AuditLogModel).filter_by(action=SEED_MARK).first():
+        session.add(AuditLogModel(action=SEED_MARK, target_type="demo"))
+        session.commit()
+
+
 def seed_all():
-    init_db()
+    with exclusive():
+        init_db()
+        session = get_session()
+        try:
+            _seed(session)
+            logger.info("Seed completed successfully")
+        finally:
+            session.close()
+
+
+def reset_demo_if_stale() -> bool:
+    """With a shared database the demo keeps every visitor's changes and its "1h ago" tickets age, so once the data
+    is DEMO_RESET_HOURS old it is wiped and reseeded. Called at sign-in, so nobody loses a session mid-review."""
+    if DEMO_RESET_HOURS <= 0:
+        return False
+    cutoff = datetime.utcnow() - timedelta(hours=DEMO_RESET_HOURS)
+
+    def stale(session):
+        mark = session.query(AuditLogModel).filter_by(action=SEED_MARK).order_by(AuditLogModel.created_at.desc()).first()
+        return mark is None or mark.created_at < cutoff
+
     session = get_session()
     try:
-        seed_users(session)
-        seed_personas(session)
-        seed_tickets(session)
-        logger.info("Seed completed successfully")
+        if not stale(session):
+            return False
     finally:
         session.close()
+    with exclusive():
+        session = get_session()
+        try:
+            if not stale(session):  # another instance reset it while this one waited for the lock
+                return False
+            for model in (ExperimentAssignmentModel, ExperimentModel, AccountActionModel, FeedbackLogModel,
+                          AuditLogModel, TicketModel, PersonaModel, UserModel):
+                session.query(model).delete(synchronize_session=False)
+            session.commit()
+            _seed(session)
+            logger.info("Demo data reset")
+            return True
+        finally:
+            session.close()
 
 
 if __name__ == "__main__":

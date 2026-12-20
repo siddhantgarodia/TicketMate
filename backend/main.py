@@ -13,6 +13,7 @@ import threading
 import time
 import logging
 import uuid
+from datetime import datetime
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -20,7 +21,7 @@ from fastapi.responses import JSONResponse
 
 from logging_config import setup_logging
 from config import SYNC_TICKET_PROCESSING, ALLOWED_ORIGINS, CONFIG_ERROR, LLM_MODEL
-from db import init_db
+from db import IS_POSTGRES
 from seed import seed_all
 from rag.ingest_kbs import ingest_all_kbs
 from routers.auth_router import router as auth_router
@@ -45,7 +46,7 @@ def _requeue_pending():
             TicketModel.status.in_(["new", "processing"])
         ).all()
         for t in pending:
-            t.status = "processing"
+            t.status, t.processing_started_at = "processing", datetime.utcnow()
         session.commit()
         for t in pending:
             threading.Thread(
@@ -65,9 +66,8 @@ async def lifespan(app: FastAPI):
         logger.error(f"Startup blocked — misconfiguration: {CONFIG_ERROR}")
         yield
         return
-    init_db()
+    ingest_all_kbs()  # first: the sample history cites knowledge-base chunks
     seed_all()
-    ingest_all_kbs()
     # On Vercel (serverless), don't spawn background threads — they'll be killed.
     if not SYNC_TICKET_PROCESSING:
         threading.Thread(target=_requeue_pending, daemon=True).start()
@@ -179,4 +179,5 @@ def health():
             status_code=503,
             content={"status": "misconfigured", "error": CONFIG_ERROR},
         )
-    return {"status": "ok", "version": "2.0.0", "model": LLM_MODEL}
+    # "sqlite" on Vercel means every instance keeps its own copy: set DATABASE_URL to share one database.
+    return {"status": "ok", "version": "2.0.0", "model": LLM_MODEL, "database": "postgres" if IS_POSTGRES else "sqlite"}

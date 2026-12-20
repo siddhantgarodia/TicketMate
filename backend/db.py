@@ -1,5 +1,5 @@
 """
-SQLite database via SQLAlchemy ORM. Five tables:
+SQLAlchemy ORM over Postgres (DATABASE_URL, shared by every serverless instance) or a SQLite file. Tables:
 - users:        authenticated accounts with role + assigned_category
 - tickets:      the ticket queue and current state
 - feedback_log: audit log of every approve/edit/reject (few-shot source)
@@ -7,13 +7,14 @@ SQLite database via SQLAlchemy ORM. Five tables:
 - audit_log:    who did what when (login, override, persona edit, user create)
 - account_actions: refunds and credits the pipeline proposed, and the person's decision on each
 """
+from contextlib import contextmanager
 from sqlalchemy import (
     Column, String, Float, DateTime, Text, Integer, Boolean,
-    create_engine, ForeignKey
+    create_engine, ForeignKey, inspect, text
 )
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 from datetime import datetime
-from config import SQLITE_PATH
+from config import SQLITE_PATH, DATABASE_URL
 
 Base = declarative_base()
 
@@ -41,6 +42,7 @@ class TicketModel(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     priority = Column(String, default="medium")
     status = Column(String, default="new")
+    processing_started_at = Column(DateTime, nullable=True)  # when the pipeline last claimed it (spots a stuck run)
     # Pipeline output
     classification_json = Column(Text, nullable=True)
     draft_json = Column(Text, nullable=True)
@@ -142,12 +144,55 @@ class ExperimentAssignmentModel(Base):
     assigned_at = Column(DateTime, default=datetime.utcnow)
 
 
-engine = create_engine(f"sqlite:///{SQLITE_PATH}", connect_args={"check_same_thread": False})
+def _make_engine():
+    if DATABASE_URL:
+        url = DATABASE_URL
+        for prefix in ("postgres://", "postgresql://"):
+            if url.startswith(prefix):
+                url = "postgresql+psycopg://" + url[len(prefix):]
+                break
+        # Serverless: a few connections per instance, checked before use (an idle Neon compute suspends and drops
+        # them), and no server-side prepared statements, which a transaction-mode pooler (PgBouncer) cannot keep.
+        return create_engine(url, pool_size=2, max_overflow=4, pool_pre_ping=True, pool_recycle=300,
+                             connect_args={"prepare_threshold": None})
+    return create_engine(f"sqlite:///{SQLITE_PATH}", connect_args={"check_same_thread": False})
+
+
+engine = _make_engine()
+IS_POSTGRES = engine.dialect.name == "postgresql"
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+
+
+@contextmanager
+def exclusive(key: int = 7310001):
+    """Run startup work (create tables, seed, reset) one instance at a time when instances share a Postgres
+    database. A transaction-level advisory lock, so it also holds behind a transaction-mode pooler. SQLite is one
+    file per process here, so there is nothing to coordinate."""
+    if not IS_POSTGRES:
+        yield
+        return
+    with engine.begin() as conn:
+        conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": key})
+        yield
+
+
+def _add_missing_columns():
+    """create_all makes missing tables but never alters existing ones: add any column a model gained since the
+    database was made (all new columns are nullable), so an older database keeps working."""
+    insp = inspect(engine)
+    for table in Base.metadata.sorted_tables:
+        if not insp.has_table(table.name):
+            continue
+        have = {c["name"] for c in insp.get_columns(table.name)}
+        for col in table.columns:
+            if col.name not in have:
+                with engine.begin() as conn:
+                    conn.execute(text(f"ALTER TABLE {table.name} ADD COLUMN {col.name} {col.type.compile(engine.dialect)}"))
 
 
 def init_db():
     Base.metadata.create_all(engine)
+    _add_missing_columns()
 
 
 def get_session():

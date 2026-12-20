@@ -292,7 +292,10 @@ export default function DraftReviewPanel({ ticket, onAction, onNext }) {
 
   const cat = CATEGORY[categoryOf(ticket)] || CATEGORY.other;
   const pri = PRIORITY[ticket.priority] || PRIORITY.medium;
-  const replyTitle = { approved: "Reply sent", edited_sent: "Original AI draft", rejected: "AI draft, not sent" }[ticket.status] || (isFallback ? "Your reply" : "Draft reply");
+  // Seeded sample history (backend/seed_history.py): written from templates, not by the AI, and never used as an example.
+  const sample = ticket.id?.startsWith("HIST-");
+  const replyTitle = (sample ? { approved: "Reply sent", edited_sent: "Original draft", rejected: "Draft, not sent" }
+    : { approved: "Reply sent", edited_sent: "Original AI draft", rejected: "AI draft, not sent" })[ticket.status] || (isFallback ? "Your reply" : "Draft reply");
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -334,7 +337,9 @@ export default function DraftReviewPanel({ ticket, onAction, onNext }) {
                   {{ approved: "Reply sent as drafted", edited_sent: "Edited reply sent", rejected: "Escalated to a person" }[ticket.status]}
                 </p>
                 <p className="text-[13px] text-zinc-500">
-                  {{ approved: "The AI's words went out unchanged.", edited_sent: "Saved as an example: similar tickets will draft closer to your edit.", rejected: "Nothing was sent to the customer." }[ticket.status]}
+                  {sample
+                    ? "Sample history, seeded so the analytics have data. Written from templates, not by the AI."
+                    : { approved: "The AI's words went out unchanged.", edited_sent: "Saved as an example: similar tickets will draft closer to your edit.", rejected: "Nothing was sent to the customer." }[ticket.status]}
                 </p>
               </div>
               <Button variant="tinted" size="sm" iconRight={ArrowRight} onClick={onNext}>Next ticket</Button>

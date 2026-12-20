@@ -5,6 +5,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from db import UserModel, AuditLogModel, get_session
 from auth import verify_password, create_access_token, get_current_user, hash_password
+from seed import reset_demo_if_stale
 from schemas.user import User, UserCreate, TokenResponse
 from security import validate_email, validate_password
 
@@ -14,6 +15,7 @@ logger = logging.getLogger(__name__)
 
 @router.post("/login", response_model=TokenResponse)
 def login(form_data: OAuth2PasswordRequestForm = Depends()):
+    reset_demo_if_stale()
     session = get_session()
     try:
         user = session.query(UserModel).filter_by(email=form_data.username, is_active=True).first()

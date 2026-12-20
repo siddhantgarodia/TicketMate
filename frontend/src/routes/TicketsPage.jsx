@@ -29,8 +29,13 @@ export default function TicketsPage() {
   const selectedRef = useRef({ id: null, status: null });
 
   // The ticket endpoint does not include citations; fetch them alongside so the review panel can show them.
+  // Opening a ticket can change it (the AI drafts it on first open), so the list row is updated to match at once
+  // instead of on the next poll.
   const loadTicket = useCallback(async (id) => {
-    const [ticket, citations] = await Promise.all([getTicket(id), getCitations(id).catch(() => [])]);
+    const [ticket, early] = await Promise.all([getTicket(id), getCitations(id).catch(() => [])]);
+    // If this request is the one that drafted the ticket, its citations didn't exist yet when they were fetched.
+    const citations = early.length || !ticket.draft?.cited_chunk_ids?.length ? early : await getCitations(id).catch(() => []);
+    setTickets((ts) => ts.map((t) => (t.id === ticket.id ? { ...t, ...ticket } : t)));
     return { ...ticket, citations };
   }, []);
 

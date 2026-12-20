@@ -60,12 +60,17 @@ export default function KPICard({ label, value, decimals = 0, prefix = "", unit 
         <p className="text-[13px] font-semibold text-zinc-700">{label}</p>
       </div>
       <div className="mt-3 flex items-end justify-between gap-2">
-        <p className="font-display leading-none text-zinc-900">
-          <span className="text-[30px] font-bold tracking-[-0.03em]">
-            <AnimatedNumber value={value} decimals={decimals} prefix={prefix} />
-          </span>
-          {unit && <span className="ml-0.5 text-[17px] font-semibold text-zinc-400">{unit}</span>}
-        </p>
+        {/* No value means there is nothing to measure yet (say, nothing resolved): a dash, not a misleading 0 */}
+        {value == null ? (
+          <p className="font-display text-[30px] font-bold leading-none text-zinc-300" aria-label="No data yet">–</p>
+        ) : (
+          <p className="font-display leading-none text-zinc-900">
+            <span className="text-[30px] font-bold tracking-[-0.03em]">
+              <AnimatedNumber value={value} decimals={decimals} prefix={prefix} />
+            </span>
+            {unit && <span className="ml-0.5 text-[17px] font-semibold text-zinc-400">{unit}</span>}
+          </p>
+        )}
         <Sparkline values={spark} />
       </div>
       <div className="mt-3 flex min-h-[16px] items-center gap-1.5 text-[12px] text-zinc-500">

@@ -4,7 +4,8 @@ import { CHART, ChartCard, ChartTooltip, DataTable, Legend, TINT } from "../ui/c
 import { EmptyState } from "../ui/primitives";
 import { CATEGORY } from "../ui/tokens";
 
-const label = (c) => CATEGORY[c]?.label || c;
+// Tickets the classifier hasn't seen yet get their own bar instead of swelling "Other".
+const label = (c) => (c === "unclassified" ? "Not triaged" : CATEGORY[c]?.label || c);
 
 export const categoryRows = (data) => data.map((d) => ({ name: label(d.category), tickets: d.count, breaches: d.sla_breach_count }));
 

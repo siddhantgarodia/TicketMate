@@ -61,16 +61,17 @@ SupportTriangle/
 ├── backend/                   # FastAPI Python backend
 │   ├── main.py                # App entry point, lifespan startup, CORS
 │   ├── config.py              # All constants: LLM model, SLA targets, JWT config
-│   ├── db.py                  # SQLAlchemy ORM — 8 tables
+│   ├── db.py                  # SQLAlchemy ORM — 8 tables, on Postgres (DATABASE_URL) or a SQLite file
 │   ├── experiments.py         # A/B tests of persona prompts: assignment, sample size, z-test
 │   ├── auth.py                # JWT issuance/validation, role guards
-│   ├── seed.py                # Idempotent seed: 5 users, 3 personas, 15 tickets
+│   ├── seed.py                # Idempotent seed (one instance at a time): 5 users, 3 personas, 15 open tickets; daily demo reset
+│   ├── seed_history.py        # 30 days of resolved sample tickets for the analytics (templates, not the model)
 │   ├── analytics.py           # TAT, SLA breach, approval rate, agent leaderboard; runs the SQL in sql/
-│   ├── sql/                   # funnel, SLA by category (median), repeat-contact cohorts, refunds
+│   ├── sql/                   # funnel, SLA by category (median), repeat-contact cohorts, refunds; Postgres versions in sql/postgres/
 │   ├── graph.py               # LangGraph pipeline (supervisor → specialist/fallback)
 │   ├── few_shot.py            # BM25 search over past approved replies for few-shot
 │   ├── evals/                 # labelled test sets, run_eval.py, and every run's results
-│   ├── tests/                 # pytest: refund rules and the approve-before-send flow
+│   ├── tests/                 # pytest: refund rules, approve-before-send, analytics SQL, seed (SQLite, and Postgres)
 │   │
 │   ├── agents/
 │   │   ├── supervisor.py      # Classifies ticket → category + confidence
@@ -157,7 +158,7 @@ SupportTriangle/
 
 ## Database schema
 
-Eight SQLite tables managed by SQLAlchemy:
+Eight tables managed by SQLAlchemy, in Postgres when `DATABASE_URL` is set or a SQLite file otherwise. On Vercel the database must be Postgres: every serverless instance would otherwise keep its own SQLite copy in `/tmp`, and a ticket approved through one instance would still be waiting on the next.
 
 | Table | Purpose |
 |---|---|
@@ -248,7 +249,9 @@ Specialists are assigned a single category (`billing`, `technical`, or `refund`)
 | `repeat_contact_cohorts.sql` | Customers grouped by the week of their first ticket: what share wrote again within 7 and 30 days? A high rate means first answers are not solving the problem. Uses `LEAD()` over each customer's tickets. |
 | `refunds.sql` | Refunds the rules proposed, approved, declined and pending; how many needed a senior agent; amount approved; hours to decide. |
 
-They are written for SQLite (`json_extract`, `julianday`) and tested against a hand-built database in `tests/test_analytics_sql.py`. The demo's 15 sample tickets are dated to the hour before the app starts, so turnaround times and the "this week" view mean something on a fresh deployment.
+They are written for SQLite (`json_extract`, `julianday`), with Postgres versions in `backend/sql/postgres/` (`FILTER`, `EXTRACT(EPOCH ...)`) that give the same answers; both run against a hand-built database in `tests/test_analytics_sql.py`.
+
+**Demo data** — the 15 open sample tickets are dated to the hour before the app starts and are triaged by the model when someone first opens them. So the analytics have something to show on a fresh database, `seed_history.py` adds 30 days of resolved sample tickets (`HIST-` ids): replies written from templates whose facts come from the knowledge bases, citations retrieved by BM25, and reviewers' decisions, turnaround and refunds drawn from fixed rates with a fixed random seed. None of it comes from the model, the inbox labels it as sample history, and few-shot retrieval skips it, so the live pipeline never learns from it. With a shared database the demo is wiped and reseeded at sign-in once it is a day old (`DEMO_RESET_HOURS`), so visitors' changes don't pile up.
 
 **Edit distance** — when an agent edits a draft, 1 minus the similarity ratio (Python's `difflib.SequenceMatcher`) between the original draft and the final response is stored as a float (0.0 = no change, 1.0 = complete rewrite). This feeds into the analytics leaderboard.
 
@@ -307,7 +310,8 @@ uvicorn main:app --port 8000 --reload
 ```bash
 cd backend
 pip install -r requirements-dev.txt
-pytest                                                   # refund rules, approve-before-send, groundedness check (no API key needed)
+pytest                                                   # refund rules, approve-before-send, groundedness, analytics SQL, seed (no API key needed)
+TEST_DATABASE_URL=postgresql://user:pass@host/scratch pytest  # the same suite on an empty, throwaway Postgres database
 python -m evals.run_eval retrieval                       # BM25 retrieval quality (no API key needed)
 python -m evals.run_eval classify --classifier keywords  # rules baseline (no API key needed)
 python -m evals.run_eval classify --set bitext           # the LLM classifier on the independent test set
@@ -352,3 +356,10 @@ All values are in [backend/config.py](backend/config.py).
 | `SLA_TARGETS_HOURS` | billing: 4h, technical: 8h, refund: 24h | SLA breach threshold per category |
 | `JWT_EXPIRY_MINUTES` | `480` (8 hours) | JWT token lifetime |
 | `GROQ_INTER_CALL_DELAY_SEC` | `5` | Pause between LLM calls to respect free-tier rate limit |
+| `DATABASE_URL` | unset (SQLite) | Postgres connection string, shared by every instance. Required on Vercel (`POSTGRES_URL` is read too) |
+| `SEED_HISTORY` | `1` | Seed 30 days of resolved sample tickets for the analytics; `0` to skip |
+| `DEMO_RESET_HOURS` | `24` on Vercel with Postgres, else `0` | Wipe and reseed the demo at sign-in once the data is this old; `0` never |
+
+### Deploying on Vercel
+
+Set `GROQ_API_KEY`, `JWT_SECRET` and `DATABASE_URL` in the project's environment variables. A free Neon database from the project's **Storage** tab sets `DATABASE_URL` itself. `/health` reports `"database": "postgres"` once it is in use.

@@ -30,6 +30,7 @@ def get_few_shot_examples(
             .filter(
                 FeedbackLogModel.category == category,
                 FeedbackLogModel.action.in_(["approved", "edited"]),
+                FeedbackLogModel.ticket_id.notlike("HIST-%"),  # seeded sample history never teaches the model
                 FeedbackLogModel.final_response.isnot(None),
             )
             .all()
