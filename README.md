@@ -1,12 +1,73 @@
-# TicketMate
+<p align="center">
+  <img src="frontend/public/favicon.svg" width="76" alt="TicketMate logo">
+</p>
 
-*Formerly SupportTriangle. Old links to the repository and the live demo still work.*
+<h1 align="center">TicketMate</h1>
 
-An AI-powered customer support triage system. Incoming tickets are automatically classified, routed to a category-specific specialist agent, and a draft response is generated using RAG over a knowledge base and few-shot examples from past approved responses. Human agents review, approve, edit, or reject each draft before it is sent.
+<p align="center">
+  <b>An AI support inbox where the model drafts and a person decides.</b><br>
+  Every ticket is sorted, answered from the knowledge base with its sources and checked against the refund rules.
+  Nothing reaches a customer until someone on the team approves it.
+</p>
 
-For billing and refund tickets the pipeline also looks the customer up in a (mock) billing system and runs the refund policy as code. The LLM writes the reply; the refund amount comes from rules that cite the policy article they apply; and no money moves until a person approves it. Classification and retrieval are measured on a labelled test set, and the numbers are in [Evaluation](#evaluation).
+<p align="center">
+  <a href="https://ticketmate-ai.vercel.app"><b>Try the live demo</b></a> &nbsp;·&nbsp;
+  <a href="docs/PRD.md">Product spec</a> &nbsp;·&nbsp;
+  <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
+  <a href="#evaluation">Evaluation</a>
+</p>
 
-The product side (users, problem, requirements with acceptance criteria, metrics, risks, the first A/B test plan and the roadmap) is in [docs/PRD.md](docs/PRD.md).
+<p align="center">
+  <sub>FastAPI · LangGraph · Groq gpt-oss-120b · BM25 retrieval · PostgreSQL · React · Tailwind CSS · Vercel</sub>
+</p>
+
+![The TicketMate inbox: a refund request the AI has triaged at 97% confidence, with a $99 refund worked out by the policy rules and waiting for a person to approve it](docs/images/inbox.webp)
+
+The demo signs you in with one click as any of the five roles. Its customers, accounts and charges are sample data, and it resets itself every day.
+
+## What it does
+
+- **Sorts every ticket.** A supervisor agent classifies it as billing, technical, refund or other. Below 60% confidence, or when it is "other", the ticket goes to a person without a draft.
+- **Drafts the reply with its sources.** A specialist agent answers from that category's knowledge base and the customer's account, and cites the passages it used. Replies the team approved or edited become examples for the next drafts, so it improves without retraining.
+- **Checks its own numbers.** Every amount, duration and percentage in a draft must appear in its sources. If one does not, the draft is rewritten once, and anything still unsupported is flagged to the reviewer.
+- **Keeps money out of the model's hands.** Refund amounts come from the refund policy written as code, and each decision cites the article it applies. Nothing is paid until a person approves it, and refunds over $200 need a senior agent.
+- **Measures itself.** Analytics in plain SQL follow each ticket from arrival to an unchanged reply, track turnaround against SLA targets, repeat contacts and refunds, and prompt changes can be A/B tested with the sample size fixed in advance. Classification and retrieval are scored on labelled test sets ([Evaluation](#evaluation)).
+
+## A quick tour
+
+Screenshots from the live demo. Its analytics include 30 days of seeded sample history ([Demo data](#key-technical-decisions)), so the charts have something to show.
+
+### Review a draft, with its sources
+
+![A drafted reply to the refund request, citing the account, the refund policy and the refund timelines, with a panel listing the 8 sources the AI was given](docs/images/draft-reply.webp)
+
+The reply cites the customer's account, the refund policy and the refund timelines. "Sources the AI was given" opens every passage the model saw, so a claim can be checked in one click. Approve & send stays locked until the refund is decided, because the reply tells the customer what happens to their money.
+
+### See how the queue is doing
+
+![The analytics page for the last 30 days: 121 tickets, 6.4 hours average turnaround, 16 SLA breaches, 54.7% sent as drafted, the ticket funnel and $3,358.80 in approved refunds](docs/images/analytics.webp)
+
+Headline numbers, the funnel and refunds for today, the last 7 or 30 days, or all time.
+
+### Open any card for the detail
+
+![Clicking the Average turnaround and Ticket funnel cards: each one grows into a detail sheet and closes back into its card](docs/images/analytics-details.webp)
+
+Each card grows into a sheet with the detail behind its number: turnaround per category against its target, where the tickets that were not sent unchanged went, and which SQL file the funnel and SLA numbers come from.
+
+### Trends, categories and cohorts
+
+![Ticket volume per day, tickets and SLA breaches per category, SLA by category against each target, and repeat contact by weekly cohort](docs/images/analytics-charts.webp)
+
+Ticket volume, SLA breaches per category, turnaround against each category's target, and how many customers wrote again within 7 and 30 days. Charts switch to tables with one click.
+
+### Tune the prompts, then test them
+
+![The Personas page: the billing and refund specialists' prompts, each with an Edit prompt button and an A/B test section](docs/images/personas.webp)
+
+Each specialist's prompt lives in the database: edit it and the next draft uses it, no restart needed. Or A/B test a new version against it on live tickets.
+
+<sub>Formerly SupportTriangle. Old links to the repository and the live demo still work.</sub>
 
 ---
 
